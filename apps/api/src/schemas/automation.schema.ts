@@ -1,0 +1,190 @@
+import { z } from "zod";
+import type { Request, Response, NextFunction } from "express";
+
+export const createAutomationSchema = z
+  .object({
+    instagramAccountId: z
+      .string()
+      .uuid("Invalid Instagram Account ID: must be a valid UUID"),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(100, "Name must not exceed 100 characters"),
+    targetType: z
+      .enum(["ALL_POSTS", "SPECIFIC_POSTS"])
+      .default("ALL_POSTS"),
+    targetPostIds: z
+      .array(z.string().trim().min(1, "Post ID cannot be empty"))
+      .default([]),
+    matchType: z
+      .enum(["EXACT", "CONTAINS_WORD", "CONTAINS_SUBSTRING", "ANY_COMMENT"])
+      .default("CONTAINS_WORD"),
+    keywords: z
+      .array(z.string().trim().min(1, "Keyword cannot be empty"))
+      .default([]),
+    excludeKeywords: z
+      .array(z.string().trim().min(1, "Exclude keyword cannot be empty"))
+      .default([]),
+    caseSensitive: z.boolean().default(false),
+    priority: z
+      .number()
+      .int("Priority must be an integer")
+      .min(0, "Priority cannot be negative")
+      .max(100, "Priority cannot exceed 100")
+      .default(0),
+    userCooldownMinutes: z
+      .number()
+      .int("Cooldown must be an integer")
+      .min(1, "Cooldown must be at least 1 minute")
+      .max(43200, "Cooldown cannot exceed 30 days (43,200 minutes)")
+      .nullable()
+      .optional(),
+    dmMessageTemplate: z
+      .string()
+      .trim()
+      .min(1, "DM message template is required")
+      .max(1000, "DM message template cannot exceed 1000 characters"),
+    publicReplyTemplate: z
+      .string()
+      .trim()
+      .max(500, "Public reply template cannot exceed 500 characters")
+      .nullable()
+      .optional(),
+    isActive: z.boolean().default(true),
+  })
+  .refine(
+    (data) => {
+      if (data.targetType === "SPECIFIC_POSTS" && data.targetPostIds.length === 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "targetPostIds must contain at least one post ID when targetType is SPECIFIC_POSTS",
+      path: ["targetPostIds"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.matchType !== "ANY_COMMENT" && data.keywords.length === 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "At least one keyword is required unless matchType is ANY_COMMENT",
+      path: ["keywords"],
+    }
+  );
+
+export const updateAutomationSchema = z
+  .object({
+    instagramAccountId: z
+      .string()
+      .uuid("Invalid Instagram Account ID: must be a valid UUID")
+      .optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(100, "Name must not exceed 100 characters")
+      .optional(),
+    targetType: z.enum(["ALL_POSTS", "SPECIFIC_POSTS"]).optional(),
+    targetPostIds: z
+      .array(z.string().trim().min(1, "Post ID cannot be empty"))
+      .optional(),
+    matchType: z
+      .enum(["EXACT", "CONTAINS_WORD", "CONTAINS_SUBSTRING", "ANY_COMMENT"])
+      .optional(),
+    keywords: z
+      .array(z.string().trim().min(1, "Keyword cannot be empty"))
+      .optional(),
+    excludeKeywords: z
+      .array(z.string().trim().min(1, "Exclude keyword cannot be empty"))
+      .optional(),
+    caseSensitive: z.boolean().optional(),
+    priority: z
+      .number()
+      .int("Priority must be an integer")
+      .min(0, "Priority cannot be negative")
+      .max(100, "Priority cannot exceed 100")
+      .optional(),
+    userCooldownMinutes: z
+      .number()
+      .int("Cooldown must be an integer")
+      .min(1, "Cooldown must be at least 1 minute")
+      .max(43200, "Cooldown cannot exceed 30 days")
+      .nullable()
+      .optional(),
+    dmMessageTemplate: z
+      .string()
+      .trim()
+      .min(1, "DM message template is required")
+      .max(1000, "DM message template cannot exceed 1000 characters")
+      .optional(),
+    publicReplyTemplate: z
+      .string()
+      .trim()
+      .max(500, "Public reply template cannot exceed 500 characters")
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.targetType === "SPECIFIC_POSTS" && data.targetPostIds && data.targetPostIds.length === 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "targetPostIds must contain at least one post ID when targetType is SPECIFIC_POSTS",
+      path: ["targetPostIds"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.matchType && data.matchType !== "ANY_COMMENT" && data.keywords && data.keywords.length === 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "At least one keyword is required unless matchType is ANY_COMMENT",
+      path: ["keywords"],
+    }
+  );
+
+export const updateStatusSchema = z.object({
+  isActive: z.boolean({
+    message: "isActive is required and must be a boolean",
+  }),
+});
+
+export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
+export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
+export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
+
+/**
+ * Express middleware helper that validates req.body against a Zod schema.
+ */
+export function validateBody<T extends z.ZodTypeAny>(schema: T) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
+      res.status(400).json({
+        success: false,
+        error: "Validation failed",
+        details: result.error.issues.map((err) => ({
+          field: err.path.join("."),
+          message: err.message,
+        })),
+      });
+      return;
+    }
+
+    req.body = result.data;
+    next();
+  };
+}

@@ -8,12 +8,107 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  clerkId   String   @unique
-  email     String   @unique
-  firstName String?
-  lastName  String?
-  imageUrl  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String             @id @default(uuid())
+  clerkId           String             @unique
+  email             String             @unique
+  firstName         String?
+  lastName          String?
+  imageUrl          String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  instagramAccounts InstagramAccount[]
+  automationRules   AutomationRule[]
+}
+
+model InstagramAccount {
+  id                   String                @id @default(uuid())
+  userId               String
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instagramId          String                @unique // Meta Scoped Instagram Business / Creator Account ID
+  username             String
+  profilePictureUrl    String?
+  accessTokenEncrypted String?               // Encrypted long-lived token (AES-256-GCM)
+  isActive             Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  automationRules      AutomationRule[]
+  executions           AutomationExecution[]
+
+  @@index([userId])
+}
+
+enum PostTargetType {
+  ALL_POSTS
+  SPECIFIC_POSTS
+}
+
+enum KeywordMatchType {
+  EXACT
+  CONTAINS_WORD
+  CONTAINS_SUBSTRING
+  ANY_COMMENT
+}
+
+model AutomationRule {
+  id                  String                @id @default(uuid())
+  userId              String
+  user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instagramAccountId  String
+  instagramAccount    InstagramAccount      @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+
+  name                String
+  isActive            Boolean               @default(true)
+  priority            Int                   @default(0)
+
+  // Targeting
+  targetType          PostTargetType        @default(ALL_POSTS)
+  targetPostIds       String[]              @default([])
+
+  // Triggers & Keyword Matching
+  matchType           KeywordMatchType      @default(CONTAINS_WORD)
+  keywords            String[]              @default([])
+  excludeKeywords     String[]              @default([])
+  caseSensitive       Boolean               @default(false)
+
+  // Cooldown configuration (in minutes)
+  userCooldownMinutes Int?
+
+  // Action Configuration
+  dmMessageTemplate   String
+  publicReplyTemplate String?
+
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  executions          AutomationExecution[]
+
+  @@index([instagramAccountId, isActive])
+  @@index([userId])
+}
+
+enum ExecutionStatus {
+  ELIGIBLE
+  SKIPPED
+  SUCCESS
+  FAILED
+}
+
+model AutomationExecution {
+  id                 String           @id @default(uuid())
+  automationRuleId   String
+  automationRule     AutomationRule   @relation(fields: [automationRuleId], references: [id], onDelete: Cascade)
+  instagramAccountId String?
+  instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: SetNull)
+
+  commentId          String
+  commenterId        String
+  status             ExecutionStatus  @default(ELIGIBLE)
+  skipReason         String?
+  executedAt         DateTime         @default(now())
+
+  @@unique([automationRuleId, commentId])
+  @@index([automationRuleId, commenterId, executedAt])
+  @@index([commenterId, executedAt])
 }
