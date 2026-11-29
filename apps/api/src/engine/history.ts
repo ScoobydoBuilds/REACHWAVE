@@ -8,22 +8,18 @@ import type {
  * Used for unit testing, development, and modular isolation.
  */
 export class InMemoryExecutionHistoryStore implements IExecutionHistoryStore {
-  // Key: `${commentId}:${ruleId}` -> ExecutionRecord
+  // Key: commentId -> ExecutionRecord (ensures global uniqueness per comment ID)
   private commentExecutions: Map<string, ExecutionRecord> = new Map();
 
   // Key: `${commenterId}:${ruleId}` -> Date of last execution
   private userLastExecutions: Map<string, Date> = new Map();
 
-  private getCommentKey(commentId: string, ruleId: string): string {
-    return `${commentId}:${ruleId}`;
-  }
-
   private getUserKey(commenterId: string, ruleId: string): string {
     return `${commenterId}:${ruleId}`;
   }
 
-  public hasExecutedComment(commentId: string, ruleId: string): boolean {
-    return this.commentExecutions.has(this.getCommentKey(commentId, ruleId));
+  public hasExecutedComment(commentId: string, _ruleId?: string): boolean {
+    return this.commentExecutions.has(commentId);
   }
 
   public getLastExecutionTime(commenterId: string, ruleId: string): Date | null {
@@ -31,10 +27,10 @@ export class InMemoryExecutionHistoryStore implements IExecutionHistoryStore {
   }
 
   public recordExecution(record: ExecutionRecord): void {
-    const commentKey = this.getCommentKey(record.commentId, record.ruleId);
     const userKey = this.getUserKey(record.commenterId, record.ruleId);
 
-    this.commentExecutions.set(commentKey, record);
+    // Atomic comment reservation: prevent duplicate execution for this comment
+    this.commentExecutions.set(record.commentId, record);
 
     const existingTime = this.userLastExecutions.get(userKey);
     if (!existingTime || record.executedAt > existingTime) {

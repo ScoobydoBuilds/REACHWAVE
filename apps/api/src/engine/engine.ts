@@ -55,10 +55,13 @@ export async function processCommentAutomation(
   const winningRule = winningResult.rule;
 
   // 4. Guard against self-commenting (Account owner commenting on their own post)
+  const ownerInstagramId =
+    normalizedComment.accountOwnerInstagramId ||
+    normalizedComment.instagramAccountId;
   if (
     normalizedComment.commenterId &&
-    normalizedComment.instagramAccountId &&
-    normalizedComment.commenterId === normalizedComment.instagramAccountId
+    ownerInstagramId &&
+    normalizedComment.commenterId === ownerInstagramId
   ) {
     return {
       normalizedComment,

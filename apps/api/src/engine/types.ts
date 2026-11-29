@@ -69,6 +69,7 @@ export interface NormalizedCommentEvent {
   commentId: string;
   mediaId: string;
   instagramAccountId: string;
+  accountOwnerInstagramId?: string;
   commenterId: string;
   commenterUsername?: string;
   text: string;
@@ -76,6 +77,8 @@ export interface NormalizedCommentEvent {
   timestamp: Date;
   parentCommentId?: string;
   isReply: boolean;
+  isLiveComment?: boolean;
+  eventType?: "comments" | "live_comments";
 }
 
 export type EvaluationStatus =
@@ -121,7 +124,7 @@ export interface ExecutionRecord {
 }
 
 export interface IExecutionHistoryStore {
-  hasExecutedComment(commentId: string, ruleId: string): Promise<boolean> | boolean;
+  hasExecutedComment(commentId: string, ruleId?: string): Promise<boolean> | boolean;
   getLastExecutionTime(commenterId: string, ruleId: string): Promise<Date | null> | Date | null;
   recordExecution(record: ExecutionRecord): Promise<void> | void;
 }

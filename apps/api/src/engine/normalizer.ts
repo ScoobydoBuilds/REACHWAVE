@@ -39,7 +39,12 @@ export interface DirectCommentInput {
  */
 export function normalizeComment(
   input: unknown,
-  fallbackAccountId?: string
+  fallbackAccountId?: string,
+  extra?: {
+    isLiveComment?: boolean;
+    eventType?: "comments" | "live_comments";
+    accountOwnerInstagramId?: string;
+  }
 ): NormalizedCommentEvent {
   if (!input || typeof input !== "object") {
     throw new Error("Invalid comment payload: input must be a non-null object");
@@ -50,18 +55,41 @@ export function normalizeComment(
   // Check if it's a Meta Webhook Entry: { id: "ig_account_id", changes: [...] }
   if (Array.isArray(record.changes) && record.changes.length > 0) {
     const entry = input as RawMetaWebhookEntry;
-    const change = entry.changes.find((c) => c.field === "comments") ?? entry.changes[0];
+    const change =
+      entry.changes.find(
+        (c) => c.field === "comments" || c.field === "live_comments"
+      ) ?? entry.changes[0];
     if (!change || !change.value) {
       throw new Error("Invalid Meta webhook entry: missing comment changes");
     }
-    return normalizeMetaCommentValue(change.value, entry.id || fallbackAccountId);
+    const isLive = change.field === "live_comments";
+    return normalizeMetaCommentValue(
+      change.value,
+      entry.id || fallbackAccountId,
+      { isLiveComment: isLive, eventType: isLive ? "live_comments" : "comments" }
+    );
+  }
+
+  // Check if it's a direct Meta Webhook Entry with field and value: { id: "ig_account_id", field: "comments" | "live_comments", value: {...} }
+  if (
+    (record.field === "comments" || record.field === "live_comments") &&
+    record.value &&
+    typeof record.value === "object"
+  ) {
+    const isLive = record.field === "live_comments";
+    return normalizeMetaCommentValue(
+      record.value as RawMetaCommentValue,
+      (record.id as string) || fallbackAccountId,
+      { isLiveComment: isLive, eventType: isLive ? "live_comments" : "comments" }
+    );
   }
 
   // Check if it's a direct Meta comment value: { id: "...", text: "...", from: { id: "..." }, media: { id: "..." } }
   if ("text" in record && ("from" in record || "media" in record)) {
     return normalizeMetaCommentValue(
       record as unknown as RawMetaCommentValue,
-      fallbackAccountId
+      fallbackAccountId,
+      extra
     );
   }
 
@@ -101,7 +129,12 @@ export function normalizeComment(
 
 function normalizeMetaCommentValue(
   value: RawMetaCommentValue,
-  instagramAccountId?: string
+  instagramAccountId?: string,
+  extra?: {
+    isLiveComment?: boolean;
+    eventType?: "comments" | "live_comments";
+    accountOwnerInstagramId?: string;
+  }
 ): NormalizedCommentEvent {
   if (!value.id) {
     throw new Error("Invalid Meta comment: missing 'id'");
@@ -131,6 +164,7 @@ function normalizeMetaCommentValue(
     commentId: String(value.id).trim(),
     mediaId: String(value.media.id).trim(),
     instagramAccountId: String(instagramAccountId).trim(),
+    accountOwnerInstagramId: extra?.accountOwnerInstagramId?.trim(),
     commenterId: String(value.from.id).trim(),
     commenterUsername: value.from.username?.trim(),
     text: String(value.text),
@@ -138,5 +172,7 @@ function normalizeMetaCommentValue(
     timestamp,
     parentCommentId: isReply ? String(value.parent_id).trim() : undefined,
     isReply,
+    isLiveComment: extra?.isLiveComment ?? false,
+    eventType: extra?.eventType ?? (extra?.isLiveComment ? "live_comments" : "comments"),
   };
 }

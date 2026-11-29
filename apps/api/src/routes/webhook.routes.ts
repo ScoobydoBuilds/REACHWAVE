@@ -1,9 +1,19 @@
 import { Router } from "express";
 import { handleClerkWebhook } from "../controllers/webhook.controller.js";
+import {
+  handleInstagramVerification,
+  handleInstagramWebhook,
+} from "../controllers/instagram-webhook.controller.js";
 
 const router = Router();
 
-// Endpoint for Clerk webhooks
+// 1. Clerk webhook receiver (POST /api/webhooks)
 router.post("/", handleClerkWebhook);
+
+// 2. Meta Instagram webhook subscription verification (GET /api/webhooks/instagram)
+router.get("/instagram", handleInstagramVerification);
+
+// 3. Meta Instagram webhook event receiver (POST /api/webhooks/instagram)
+router.post("/instagram", handleInstagramWebhook);
 
 export default router;

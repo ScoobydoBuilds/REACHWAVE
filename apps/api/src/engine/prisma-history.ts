@@ -10,23 +10,26 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
   constructor(private readonly prisma: PrismaClient) {}
 
   /**
-   * Checks if a comment has already been executed for a specific rule.
-   * Utilizes the database unique index on (automationRuleId, commentId).
+   * Checks if a comment has already been executed or reserved.
+   * Checks both the atomic CommentReplyLock and successful AutomationExecution records.
+   * If a prior attempt had a definite failure (lock released and status FAILED), returns false so it can be retried.
    */
-  async hasExecutedComment(commentId: string, ruleId: string): Promise<boolean> {
-    const existing = await this.prisma.automationExecution.findUnique({
-      where: {
-        automationRuleId_commentId: {
-          automationRuleId: ruleId,
+  async hasExecutedComment(commentId: string, _ruleId?: string): Promise<boolean> {
+    const [locked, executed] = await Promise.all([
+      this.prisma.commentReplyLock.findUnique({
+        where: { commentId },
+        select: { commentId: true },
+      }),
+      this.prisma.automationExecution.findFirst({
+        where: {
           commentId,
+          status: "SUCCESS",
         },
-      },
-      select: {
-        id: true,
-      },
-    });
+        select: { id: true },
+      }),
+    ]);
 
-    return existing !== null;
+    return locked !== null || executed !== null;
   }
 
   /**
@@ -41,6 +44,7 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
       where: {
         automationRuleId: ruleId,
         commenterId,
+        status: "SUCCESS",
       },
       orderBy: {
         executedAt: "desc",
@@ -55,10 +59,31 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
 
   /**
    * Persists an execution record into PostgreSQL.
-   * Uses upsert to safely handle concurrent execution attempts, enforcing
-   * database-level idempotency on (automationRuleId, commentId).
+   * Atomically acquires a CommentReplyLock to prevent duplicate private replies from concurrent webhooks or multiple rules.
    */
   async recordExecution(record: ExecutionRecord): Promise<void> {
+    // 1. Acquire atomic CommentReplyLock (primary key on commentId)
+    try {
+      await this.prisma.commentReplyLock.create({
+        data: {
+          commentId: record.commentId,
+          ruleId: record.ruleId,
+        },
+      });
+    } catch (lockErr: any) {
+      if (lockErr.code === "P2002") {
+        // Comment is already locked/executed by another rule or concurrent webhook delivery
+        console.log(
+          `[Prisma History] Atomic CommentReplyLock collision for comment ${record.commentId}. Duplicate prevented.`
+        );
+        const err = new Error("DUPLICATE_COMMENT");
+        (err as any).code = "DUPLICATE_COMMENT";
+        throw err;
+      }
+      throw lockErr;
+    }
+
+    // 2. Persist execution record for rule audit history
     await this.prisma.automationExecution.upsert({
       where: {
         automationRuleId_commentId: {
@@ -71,9 +96,12 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
         commentId: record.commentId,
         commenterId: record.commenterId,
         executedAt: record.executedAt,
+        status: "ELIGIBLE",
       },
       update: {
-        // Idempotent: record already exists, retain original execution
+        status: "ELIGIBLE",
+        executedAt: record.executedAt,
+        skipReason: null,
       },
     });
   }

@@ -25,10 +25,14 @@ model InstagramAccount {
   id                   String                @id @default(uuid())
   userId               String
   user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  instagramId          String                @unique // Meta Scoped Instagram Business / Creator Account ID
+  instagramId          String                @unique // Meta Scoped Instagram Business / Creator Account ID (IGSID from /me user_id)
+  appScopedId          String?               // App-scoped user ID (from /me id)
   username             String
   profilePictureUrl    String?
   accessTokenEncrypted String?               // Encrypted long-lived token (AES-256-GCM)
+  tokenExpiresAt       DateTime?             // Expiration timestamp of long-lived access token
+  webhookSubscribed    Boolean               @default(false) // Account-level webhook subscription status
+  webhookSetupError    String?               // Detailed error if subscribed_apps call failed
   isActive             Boolean               @default(true)
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
@@ -106,9 +110,21 @@ model AutomationExecution {
   commenterId        String
   status             ExecutionStatus  @default(ELIGIBLE)
   skipReason         String?
+  messageId          String?
   executedAt         DateTime         @default(now())
 
   @@unique([automationRuleId, commentId])
+  @@index([commentId])
   @@index([automationRuleId, commenterId, executedAt])
   @@index([commenterId, executedAt])
+}
+
+// Atomic lock to guarantee strictly one private reply per Instagram comment across all rules and concurrent webhooks
+model CommentReplyLock {
+  commentId          String   @id // Globally unique comment ID from Meta
+  instagramAccountId String?
+  ruleId             String
+  createdAt          DateTime @default(now())
+
+  @@index([instagramAccountId])
 }

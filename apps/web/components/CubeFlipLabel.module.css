@@ -1,0 +1,57 @@
+/*
+ * Adapted from Uiverse.io by aguerquin - https://uiverse.io/aguerquin/pretty-bat-39
+ * MIT License, Copyright (c) aguerquin (Alexis Guerquin)
+ */
+
+.trigger {
+  perspective: 480px;
+}
+
+.cube {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.trigger:hover:not(:disabled) .cube,
+.trigger:focus-visible:not(:disabled) .cube {
+  transform: rotateX(90deg);
+}
+
+.sizer {
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  backface-visibility: hidden;
+}
+
+.front {
+  transform: translate3d(0, 0, 0.68em);
+}
+
+.top {
+  color: var(--cube-top-color, currentColor);
+  transform: rotateX(-90deg) translate3d(0, 0, 0.68em);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cube {
+    transition: none;
+  }
+
+  .trigger:hover:not(:disabled) .cube,
+  .trigger:focus-visible:not(:disabled) .cube {
+    transform: none;
+  }
+}

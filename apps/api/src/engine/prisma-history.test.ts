@@ -102,28 +102,56 @@ describe("Prisma-Backed ExecutionHistoryStore Integration Tests", () => {
     assert.equal(hasExecuted, true);
   });
 
-  it("should retrieve the most recent execution timestamp for user cooldown checks", async () => {
+  it("should retrieve the most recent SUCCESS execution timestamp for user cooldown checks and ignore FAILED executions", async () => {
     const commenterId = `user_cooldown_${testSuffix}`;
     const timeFirst = new Date("2026-11-20T10:00:00Z");
     const timeSecond = new Date("2026-11-20T10:15:00Z");
+    const timeFailed = new Date("2026-11-20T10:20:00Z");
 
+    const commentId1 = `comment_cd_1_${testSuffix}`;
     await historyStore.recordExecution({
-      commentId: `comment_cd_1_${testSuffix}`,
+      commentId: commentId1,
       commenterId,
       ruleId: testRuleId,
       executedAt: timeFirst,
+    });
+    await prisma.automationExecution.updateMany({
+      where: { automationRuleId: testRuleId, commentId: commentId1 },
+      data: { status: "SUCCESS" },
     });
 
     let latest = await historyStore.getLastExecutionTime(commenterId, testRuleId);
     assert.ok(latest);
     assert.equal(latest.toISOString(), timeFirst.toISOString());
 
-    // Record second execution with a later timestamp
+    // Record second SUCCESS execution with a later timestamp
+    const commentId2 = `comment_cd_2_${testSuffix}`;
     await historyStore.recordExecution({
-      commentId: `comment_cd_2_${testSuffix}`,
+      commentId: commentId2,
       commenterId,
       ruleId: testRuleId,
       executedAt: timeSecond,
+    });
+    await prisma.automationExecution.updateMany({
+      where: { automationRuleId: testRuleId, commentId: commentId2 },
+      data: { status: "SUCCESS" },
+    });
+
+    latest = await historyStore.getLastExecutionTime(commenterId, testRuleId);
+    assert.ok(latest);
+    assert.equal(latest.toISOString(), timeSecond.toISOString());
+
+    // Record a later FAILED execution — must NOT overwrite the cooldown timestamp
+    const commentIdFailed = `comment_cd_failed_${testSuffix}`;
+    await historyStore.recordExecution({
+      commentId: commentIdFailed,
+      commenterId,
+      ruleId: testRuleId,
+      executedAt: timeFailed,
+    });
+    await prisma.automationExecution.updateMany({
+      where: { automationRuleId: testRuleId, commentId: commentIdFailed },
+      data: { status: "FAILED", skipReason: "RATE_LIMITED" },
     });
 
     latest = await historyStore.getLastExecutionTime(commenterId, testRuleId);
@@ -145,8 +173,15 @@ describe("Prisma-Backed ExecutionHistoryStore Integration Tests", () => {
       })
     );
 
-    // All promises must resolve cleanly without failing on unique constraint violations
-    await Promise.all(operations);
+    // Exactly 1 promise must succeed and 4 must reject with DUPLICATE_COMMENT
+    const settled = await Promise.allSettled(operations);
+    const fulfilled = settled.filter((r) => r.status === "fulfilled");
+    const rejected = settled.filter((r) => r.status === "rejected");
+    assert.equal(fulfilled.length, 1);
+    assert.equal(rejected.length, 4);
+    for (const r of rejected) {
+      assert.equal((r.reason as any)?.code, "DUPLICATE_COMMENT");
+    }
 
     // Verify exactly one record exists in PostgreSQL
     const executionCount = await prisma.automationExecution.count({
@@ -184,6 +219,40 @@ describe("Prisma-Backed ExecutionHistoryStore Integration Tests", () => {
       now: new Date("2026-11-20T12:00:00Z"),
     });
     assert.equal(res1.executionStatus, "ELIGIBLE");
+
+    // If first execution FAILED (e.g. Meta rejected or rate-limited), it must NOT activate cooldown
+    await prisma.automationExecution.updateMany({
+      where: {
+        automationRuleId: testRuleId,
+        commentId: comment1.commentId,
+      },
+      data: { status: "FAILED", skipReason: "RATE_LIMITED" },
+    });
+
+    const commentAfterFail: NormalizedCommentEvent = {
+      commentId: `comment_e2e_after_fail_${testSuffix}`,
+      mediaId: "media_post_1",
+      instagramAccountId: testInstagramAccountId,
+      commenterId: testCommenter,
+      text: "What is the price?",
+      normalizedText: "what is the price?",
+      timestamp: new Date("2026-11-20T12:02:00Z"),
+      isReply: false,
+    };
+    const resAfterFail = await processCommentAutomation(commentAfterFail, [engineRule], {
+      historyStore,
+      now: new Date("2026-11-20T12:02:00Z"),
+    });
+    assert.equal(resAfterFail.executionStatus, "ELIGIBLE");
+
+    // Mark first execution as SUCCESS -> now cooldown MUST be active
+    await prisma.automationExecution.updateMany({
+      where: {
+        automationRuleId: testRuleId,
+        commentId: comment1.commentId,
+      },
+      data: { status: "SUCCESS", skipReason: null },
+    });
 
     // Exact same comment ID again -> DUPLICATE_COMMENT
     const resDuplicate = await processCommentAutomation(comment1, [engineRule], {

@@ -1,0 +1,1206 @@
+
+
+===== src/services/instagram-webhook.service.ts =====
+import crypto from "node:crypto";
+import { prisma } from "../lib/prisma.js";
+import { decryptToken } from "../lib/crypto.js";
+import { normalizeComment } from "../engine/normalizer.js";
+import { mapPrismaRuleToEngineRule } from "../engine/rule-mapper.js";
+import { PrismaExecutionHistoryStore } from "../engine/prisma-history.js";
+import { processCommentAutomation } from "../engine/engine.js";
+import { instagramOAuthService } from "./instagram-oauth.service.js";
+
+/**
+ * Validates Meta's X-Hub-Signature-256 header using timing-safe HMAC-SHA256 comparison.
+ */
+export function verifyMetaSignature(
+  rawBody: Buffer | string,
+  signatureHeader: string | undefined,
+  appSecret: string
+): boolean {
+  if (!signatureHeader || !appSecret) {
+    return false;
+  }
+
+  // Header format: sha256=<hash>
+  const parts = signatureHeader.split("=");
+  if (parts.length !== 2 || parts[0] !== "sha256") {
+    return false;
+  }
+
+  const providedHash = parts[1];
+  const expectedHash = crypto
+    .createHmac("sha256", appSecret)
+    .update(rawBody)
+    .digest("hex");
+
+  const providedBuf = Buffer.from(providedHash, "hex");
+  const expectedBuf = Buffer.from(expectedHash, "hex");
+
+  if (providedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
+
+export interface ProcessWebhookResult {
+  processedComments: number;
+  results: Array<{
+    commentId: string;
+    status: string;
+    ruleId?: string;
+    skipReason?: string;
+  }>;
+}
+
+export class InstagramWebhookService {
+  /**
+   * Verifies Meta's subscription challenge for GET /api/webhooks/instagram.
+   */
+  verifySubscriptionChallenge(
+    mode: string | undefined,
+    verifyToken: string | undefined,
+    challenge: string | undefined
+  ): { isValid: boolean; challenge?: string } {
+    const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+
+    if (!expectedToken || !mode || !verifyToken || challenge === undefined) {
+      return { isValid: false };
+    }
+
+    if (mode === "subscribe" && verifyToken === expectedToken) {
+      return { isValid: true, challenge };
+    }
+
+    return { isValid: false };
+  }
+
+  /**
+   * Processes Meta Instagram webhook payload (comment events).
+   * Enforces account resolution, tenant isolation, rule matching,
+   * private reply execution, and atomic CommentReplyLock lifecycle.
+   */
+  async processWebhookPayload(payload: any): Promise<ProcessWebhookResult> {
+    if (!payload || payload.object !== "instagram" || !Array.isArray(payload.entry)) {
+      return { processedComments: 0, results: [] };
+    }
+
+    const historyStore = new PrismaExecutionHistoryStore(prisma);
+    const results: ProcessWebhookResult["results"] = [];
+    let processedComments = 0;
+
+    for (const entry of payload.entry) {
+      if (!entry.id) {
+        continue;
+      }
+
+      // Support both entry.changes array and direct entry.field / entry.value (Instagram Login format)
+      const changesList: Array<{ field?: string; value?: any }> = [];
+      if (Array.isArray(entry.changes) && entry.changes.length > 0) {
+        changesList.push(...entry.changes);
+      } else if (entry.field && entry.value) {
+        changesList.push({ field: entry.field, value: entry.value });
+      }
+
+      if (changesList.length === 0) {
+        continue;
+      }
+
+      // 1. Resolve connected Instagram account by Meta Scoped Account ID (entry.id)
+      const account = await prisma.instagramAccount.findUnique({
+        where: { instagramId: entry.id },
+      });
+
+      if (!account || !account.isActive) {
+        console.log(
+          `[Instagram Webhook] Ignored event for unknown or inactive account: ${entry.id}`
+        );
+        continue;
+      }
+
+      // 2. Fetch active automation rules for this Instagram account (Enforces Tenant Isolation)
+      const dbRules = await prisma.automationRule.findMany({
+        where: {
+          instagramAccountId: account.id,
+          isActive: true,
+        },
+      });
+
+      if (dbRules.length === 0) {
+        console.log(
+          `[Instagram Webhook] No active automation rules for account @${account.username}`
+        );
+        continue;
+      }
+
+      const engineRules = dbRules.map(mapPrismaRuleToEngineRule);
+
+      // 3. Process changes (standard comments only; live comment automation is disabled)
+      for (const change of changesList) {
+        if (change.field !== "comments" || !change.value) {
+          continue;
+        }
+
+        try {
+          // Normalize standard comment data using the engine normalizer
+          const normalizedComment = normalizeComment(change.value, account.id, {
+            isLiveComment: false,
+            eventType: "comments",
+          });
+
+          // Evaluate through automation engine
+          let evaluationResult;
+          try {
+            evaluationResult = await processCommentAutomation(
+              normalizedComment,
+              engineRules,
+              {
+                historyStore,
+                autoRecordExecution: true,
+              }
+            );
+          } catch (autoErr: any) {
+            if (autoErr?.code === "DUPLICATE_COMMENT" || autoErr?.message === "DUPLICATE_COMMENT") {
+              processedComments++;
+              results.push({
+                commentId: normalizedComment.commentId,
+                status: "SKIPPED",
+                skipReason: "DUPLICATE_COMMENT",
+              });
+              continue;
+            }
+            throw autoErr;
+          }
+
+          if (evaluationResult.executionStatus === "ELIGIBLE" && evaluationResult.selectedRule) {
+            // Verify access token exists
+            if (!account.accessTokenEncrypted) {
+              console.error(
+                `[Instagram Webhook] Missing access token for account @${account.username}`
+              );
+              await prisma.automationExecution.updateMany({
+                where: {
+                  commentId: normalizedComment.commentId,
+                  automationRuleId: evaluationResult.selectedRule.id,
+                },
+                data: {
+                  status: "FAILED",
+                  skipReason: "MISSING_ACCESS_TOKEN",
+                },
+              });
+              await prisma.commentReplyLock.deleteMany({
+                where: { commentId: normalizedComment.commentId },
+              });
+              processedComments++;
+              results.push({
+                commentId: normalizedComment.commentId,
+                status: "FAILED",
+                ruleId: evaluationResult.selectedRule.id,
+                skipReason: "MISSING_ACCESS_TOKEN",
+              });
+              continue;
+            }
+
+            const plainToken = decryptToken(account.accessTokenEncrypted);
+
+            try {
+              const replyResult = await instagramOAuthService.sendPrivateReply(
+                account.instagramId,
+                plainToken,
+                {
+                  commentId: normalizedComment.commentId,
+                  messageText: evaluationResult.selectedRule.action.dmMessageTemplate,
+                  commentCreatedAt: normalizedComment.timestamp,
+                }
+              );
+
+              // Update execution status to SUCCESS only after Meta returns message_id
+              if (replyResult?.messageId) {
+                await prisma.automationExecution.updateMany({
+                  where: {
+                    commentId: normalizedComment.commentId,
+                    automationRuleId: evaluationResult.selectedRule.id,
+                  },
+                  data: {
+                    status: "SUCCESS",
+                  },
+                });
+
+                processedComments++;
+                results.push({
+                  commentId: normalizedComment.commentId,
+                  status: "SUCCESS",
+                  ruleId: evaluationResult.selectedRule.id,
+                });
+
+                console.log(
+                  `[Instagram Webhook] Successfully sent private reply for comment ${normalizedComment.commentId} (message_id: ${replyResult.messageId})`
+                );
+              } else {
+                // Unexpected response missing message_id: treated as uncertain delivery
+                await prisma.automationExecution.updateMany({
+                  where: {
+                    commentId: normalizedComment.commentId,
+                    automationRuleId: evaluationResult.selectedRule.id,
+                  },
+                  data: {
+                    status: "FAILED",
+                    skipReason: "UNCERTAIN_DELIVERY: Missing message_id from Meta response",
+                  },
+                });
+
+                processedComments++;
+                results.push({
+                  commentId: normalizedComment.commentId,
+                  status: "FAILED",
+                  ruleId: evaluationResult.selectedRule.id,
+                  skipReason: "UNCERTAIN_DELIVERY",
+                });
+              }
+            } catch (sendErr: any) {
+              if (sendErr?.isDefiniteFailure) {
+                // Definite failure (Meta 4xx rejection or pre-send validation failure).
+                // Release CommentReplyLock so subsequent comment delivery or retry can be re-evaluated.
+                await prisma.commentReplyLock.deleteMany({
+                  where: { commentId: normalizedComment.commentId },
+                });
+
+                await prisma.automationExecution.updateMany({
+                  where: {
+                    commentId: normalizedComment.commentId,
+                    automationRuleId: evaluationResult.selectedRule.id,
+                  },
+                  data: {
+                    status: "FAILED",
+                    skipReason: sendErr.message,
+                  },
+                });
+
+                processedComments++;
+                results.push({
+                  commentId: normalizedComment.commentId,
+                  status: "FAILED",
+                  ruleId: evaluationResult.selectedRule.id,
+                  skipReason: sendErr.message,
+                });
+
+                console.warn(
+                  `[Instagram Webhook] Definite failure sending private reply for comment ${normalizedComment.commentId}: ${sendErr.message}. Lock released.`
+                );
+              } else {
+                // Uncertain delivery (network timeout, connection drop, or Meta 5xx).
+                // RETAIN CommentReplyLock to prevent duplicate DMs on retry!
+                await prisma.automationExecution.updateMany({
+                  where: {
+                    commentId: normalizedComment.commentId,
+                    automationRuleId: evaluationResult.selectedRule.id,
+                  },
+                  data: {
+                    status: "FAILED",
+                    skipReason: `UNCERTAIN_DELIVERY: ${sendErr?.message || "Unknown error"}`,
+                  },
+                });
+
+                processedComments++;
+                results.push({
+                  commentId: normalizedComment.commentId,
+                  status: "FAILED",
+                  ruleId: evaluationResult.selectedRule.id,
+                  skipReason: "UNCERTAIN_DELIVERY",
+                });
+
+                console.error(
+                  `[Instagram Webhook] Uncertain delivery for comment ${normalizedComment.commentId}: ${sendErr?.message}. Lock RETAINED to prevent duplicate DMs.`
+                );
+              }
+            }
+          } else {
+            // Comment was skipped (e.g. DUPLICATE_COMMENT, COOLDOWN_ACTIVE, NO_RULES_MATCHED, etc.)
+            processedComments++;
+            results.push({
+              commentId: normalizedComment.commentId,
+              status: evaluationResult.executionStatus,
+              ruleId: evaluationResult.selectedRule?.id,
+              skipReason: evaluationResult.skipReason,
+            });
+
+            console.log(
+              `[Instagram Webhook] Skipped comment ${normalizedComment.commentId} for @${account.username}: ${evaluationResult.executionStatus}${
+                evaluationResult.skipReason ? ` (${evaluationResult.skipReason})` : ""
+              }`
+            );
+          }
+        } catch (commentErr: any) {
+          console.error(
+            `[Instagram Webhook] Error processing comment on account ${entry.id}:`,
+            commentErr.message
+          );
+        }
+      }
+    }
+
+    return { processedComments, results };
+  }
+}
+
+export const instagramWebhookService = new InstagramWebhookService();
+
+===== src/engine/prisma-history.ts =====
+import type { PrismaClient } from "../generated/prisma/client.js";
+import type { ExecutionRecord, IExecutionHistoryStore } from "./types.js";
+
+/**
+ * Prisma-backed persistent implementation of IExecutionHistoryStore.
+ * Guarantees persistence of comment history, duplicate checks, and user cooldowns
+ * across server restarts and concurrent worker execution.
+ */
+export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  /**
+   * Checks if a comment has already been executed or reserved.
+   * Checks both the atomic CommentReplyLock and successful AutomationExecution records.
+   * If a prior attempt had a definite failure (lock released and status FAILED), returns false so it can be retried.
+   */
+  async hasExecutedComment(commentId: string, _ruleId?: string): Promise<boolean> {
+    const [locked, executed] = await Promise.all([
+      this.prisma.commentReplyLock.findUnique({
+        where: { commentId },
+        select: { commentId: true },
+      }),
+      this.prisma.automationExecution.findFirst({
+        where: {
+          commentId,
+          status: "SUCCESS",
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    return locked !== null || executed !== null;
+  }
+
+  /**
+   * Retrieves the most recent execution timestamp for a given commenter and rule.
+   * Leverages the composite index on (automationRuleId, commenterId, executedAt).
+   */
+  async getLastExecutionTime(
+    commenterId: string,
+    ruleId: string
+  ): Promise<Date | null> {
+    const record = await this.prisma.automationExecution.findFirst({
+      where: {
+        automationRuleId: ruleId,
+        commenterId,
+      },
+      orderBy: {
+        executedAt: "desc",
+      },
+      select: {
+        executedAt: true,
+      },
+    });
+
+    return record?.executedAt ?? null;
+  }
+
+  /**
+   * Persists an execution record into PostgreSQL.
+   * Atomically acquires a CommentReplyLock to prevent duplicate private replies from concurrent webhooks or multiple rules.
+   */
+  async recordExecution(record: ExecutionRecord): Promise<void> {
+    // 1. Acquire atomic CommentReplyLock (primary key on commentId)
+    try {
+      await this.prisma.commentReplyLock.create({
+        data: {
+          commentId: record.commentId,
+          ruleId: record.ruleId,
+        },
+      });
+    } catch (lockErr: any) {
+      if (lockErr.code === "P2002") {
+        // Comment is already locked/executed by another rule or concurrent webhook delivery
+        console.log(
+          `[Prisma History] Atomic CommentReplyLock collision for comment ${record.commentId}. Duplicate prevented.`
+        );
+        const err = new Error("DUPLICATE_COMMENT");
+        (err as any).code = "DUPLICATE_COMMENT";
+        throw err;
+      }
+      throw lockErr;
+    }
+
+    // 2. Persist execution record for rule audit history
+    await this.prisma.automationExecution.upsert({
+      where: {
+        automationRuleId_commentId: {
+          automationRuleId: record.ruleId,
+          commentId: record.commentId,
+        },
+      },
+      create: {
+        automationRuleId: record.ruleId,
+        commentId: record.commentId,
+        commenterId: record.commenterId,
+        executedAt: record.executedAt,
+        status: "ELIGIBLE",
+      },
+      update: {
+        status: "ELIGIBLE",
+        executedAt: record.executedAt,
+        skipReason: null,
+      },
+    });
+  }
+}
+
+===== src/services/instagram-oauth.service.ts =====
+import crypto from "node:crypto";
+
+export interface InstagramShortLivedTokenResponse {
+  accessToken: string;
+  userId: string;
+  permissions?: string[];
+}
+
+export interface InstagramLongLivedTokenResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number; // Duration in seconds (typically 5,184,000 = 60 days)
+}
+
+export interface InstagramUserProfile {
+  id: string; // Instagram Professional Account ID (from user_id, used in webhook entry.id)
+  appScopedId?: string; // App-scoped user ID (from id)
+  username: string;
+  name?: string;
+  accountType?: string; // 'BUSINESS' | 'MEDIA_CREATOR' | 'PERSONAL'
+  profilePictureUrl?: string;
+}
+
+export interface OAuthStatePayload {
+  userId: string;
+  nonce: string;
+  expiresAt: number;
+}
+
+export class PrivateReplyError extends Error {
+  public readonly isUncertainDelivery: boolean;
+  public readonly isDefiniteFailure: boolean;
+  public readonly status?: number;
+  public readonly code?: number | string;
+
+  constructor(
+    message: string,
+    options: {
+      isUncertainDelivery?: boolean;
+      isDefiniteFailure?: boolean;
+      status?: number;
+      code?: number | string;
+    }
+  ) {
+    super(message);
+    this.name = "PrivateReplyError";
+    this.isUncertainDelivery = Boolean(options.isUncertainDelivery);
+    this.isDefiniteFailure = Boolean(options.isDefiniteFailure);
+    this.status = options.status;
+    this.code = options.code;
+  }
+}
+
+/**
+ * Service implementing Meta's official "Instagram API with Instagram Login (Business Login for Instagram)".
+ * Enables direct connection of Instagram Professional accounts without requiring a Facebook Page.
+ *
+ * Official Reference:
+ * https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login
+ */
+export class InstagramOAuthService {
+  // In-memory registry of consumed nonces to strictly prevent OAuth state replay attacks
+  private consumedNonces: Map<string, number> = new Map();
+
+  public getAppId(): string {
+    const appId = process.env.INSTAGRAM_APP_ID || process.env.META_APP_ID;
+    if (!appId) {
+      throw new Error(
+        "Missing required environment variable: INSTAGRAM_APP_ID (or META_APP_ID)"
+      );
+    }
+    return appId.trim();
+  }
+
+  public getAppSecret(): string {
+    const secret = process.env.INSTAGRAM_APP_SECRET || process.env.META_APP_SECRET;
+    if (!secret) {
+      throw new Error(
+        "Missing required environment variable: INSTAGRAM_APP_SECRET (or META_APP_SECRET)"
+      );
+    }
+    return secret.trim();
+  }
+
+  public getApiVersion(): string {
+    const version = process.env.META_GRAPH_API_VERSION || "v27.0";
+    return version.trim().startsWith("v") ? version.trim() : `v${version.trim()}`;
+  }
+
+  public getRedirectUri(): string {
+    const redirectUri =
+      process.env.INSTAGRAM_REDIRECT_URI ||
+      process.env.META_REDIRECT_URI ||
+      `http://localhost:${process.env.PORT || 5000}/api/instagram/callback`;
+    return redirectUri.trim();
+  }
+
+  /**
+   * Scopes for Instagram Login:
+   * Meta official Private Replies documentation specifies:
+   * - instagram_business_basic: Read basic profile information and media
+   * - instagram_business_manage_comments: Read and moderate comments, and send private replies
+   *
+   * Note on instagram_business_manage_messages:
+   * Required for the broader Instagram Messaging API (receiving DMs, 1:1 conversation inbox),
+   * but NOT required for sending private replies to comments.
+   * Can be configured via INSTAGRAM_SCOPES env var if broader messaging features are enabled.
+   */
+  public getScopes(): string {
+    const defaultScopes = [
+      "instagram_business_basic",
+      "instagram_business_manage_comments",
+    ];
+    const custom = process.env.INSTAGRAM_SCOPES;
+    if (custom && custom.trim().length > 0) {
+      return custom.trim();
+    }
+    return defaultScopes.join(",");
+  }
+
+  private getStateSecret(): string {
+    return (
+      process.env.INSTAGRAM_APP_SECRET ||
+      process.env.META_APP_SECRET ||
+      process.env.TOKEN_ENCRYPTION_KEY ||
+      "looply_instagram_oauth_state_signing_key_default"
+    );
+  }
+
+  private pruneExpiredNonces(): void {
+    const now = Date.now();
+    for (const [nonce, expiresAt] of this.consumedNonces.entries()) {
+      if (expiresAt < now) {
+        this.consumedNonces.delete(nonce);
+      }
+    }
+  }
+
+  public clearConsumedNoncesForTesting(): void {
+    this.consumedNonces.clear();
+  }
+
+  /**
+   * Generates a tamper-proof, time-bounded CSRF state string containing the user ID.
+   * Format: `${base64urlPayload}.${hmacSignatureHex}`
+   */
+  public generateOAuthState(userId: string, ttlMs: number = 10 * 60 * 1000): string {
+    const payload: OAuthStatePayload = {
+      userId,
+      nonce: crypto.randomBytes(16).toString("hex"),
+      expiresAt: Date.now() + ttlMs,
+    };
+
+    const payloadJson = JSON.stringify(payload);
+    const encodedPayload = Buffer.from(payloadJson, "utf8").toString("base64url");
+
+    const signature = crypto
+      .createHmac("sha256", this.getStateSecret())
+      .update(encodedPayload)
+      .digest("hex");
+
+    return `${encodedPayload}.${signature}`;
+  }
+
+  /**
+   * Validates state signature and expiry, enforces single-use nonce consumption (replay protection),
+   * and returns the verified user ID.
+   */
+  public verifyOAuthState(stateString: string): { userId: string } {
+    if (!stateString || typeof stateString !== "string") {
+      throw new Error("Invalid OAuth state: state parameter is missing");
+    }
+
+    const parts = stateString.split(".");
+    if (parts.length !== 2) {
+      throw new Error("Invalid OAuth state format");
+    }
+
+    const [encodedPayload, providedSignature] = parts;
+
+    // 1. Constant-time HMAC signature verification
+    const expectedSignature = crypto
+      .createHmac("sha256", this.getStateSecret())
+      .update(encodedPayload)
+      .digest("hex");
+
+    const providedBuf = Buffer.from(providedSignature, "hex");
+    const expectedBuf = Buffer.from(expectedSignature, "hex");
+
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      throw new Error("Invalid OAuth state: signature verification failed (possible CSRF)");
+    }
+
+    // 2. Decode payload
+    let payload: OAuthStatePayload;
+    try {
+      const decodedJson = Buffer.from(encodedPayload, "base64url").toString("utf8");
+      payload = JSON.parse(decodedJson);
+    } catch {
+      throw new Error("Invalid OAuth state: corrupted payload");
+    }
+
+    if (!payload.userId || !payload.nonce || !payload.expiresAt) {
+      throw new Error("Invalid OAuth state: incomplete payload");
+    }
+
+    // 3. Expiry check
+    if (Date.now() > payload.expiresAt) {
+      throw new Error("OAuth state has expired. Please initiate connection again.");
+    }
+
+    // 4. Single-use replay protection
+    if (this.consumedNonces.has(payload.nonce)) {
+      throw new Error("OAuth state has already been used (replay detected)");
+    }
+
+    this.consumedNonces.set(payload.nonce, payload.expiresAt);
+    if (this.consumedNonces.size > 500) {
+      this.pruneExpiredNonces();
+    }
+
+    return { userId: payload.userId };
+  }
+
+  /**
+   * 1. Authorization URL for Business Login for Instagram
+   * Endpoint: https://www.instagram.com/oauth/authorize
+   */
+  public getAuthorizationUrl(userId: string): { url: string; state: string } {
+    const appId = this.getAppId();
+    const redirectUri = this.getRedirectUri();
+    const scopes = this.getScopes();
+    const state = this.generateOAuthState(userId);
+
+    const params = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: scopes,
+      state,
+    });
+
+    return {
+      url: `https://www.instagram.com/oauth/authorize?${params.toString()}`,
+      state,
+    };
+  }
+
+  /**
+   * 2. Exchange authorization code for short-lived Instagram User Access Token
+   * Endpoint: POST https://api.instagram.com/oauth/access_token
+   */
+  public async exchangeCodeForShortLivedToken(
+    code: string,
+    overrideRedirectUri?: string
+  ): Promise<InstagramShortLivedTokenResponse> {
+    const appId = this.getAppId();
+    const appSecret = this.getAppSecret();
+    const redirectUri = overrideRedirectUri || this.getRedirectUri();
+
+    // Instagram redirects may append '#_' to the code; strip it if present
+    const cleanCode = code.trim().replace(/#_$/, "");
+
+    const bodyParams = new URLSearchParams({
+      client_id: appId,
+      client_secret: appSecret,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code: cleanCode,
+    });
+
+    const res = await fetch("https://api.instagram.com/oauth/access_token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: bodyParams.toString(),
+    });
+
+    const data = (await res.json()) as any;
+
+    if (!res.ok || data.error_type || data.error_message || data.error) {
+      const errorMessage =
+        data.error_message ||
+        data.error?.message ||
+        data.error_type ||
+        `Instagram token exchange failed with HTTP ${res.status}`;
+      throw new Error(`Instagram token exchange failed: ${errorMessage}`);
+    }
+
+    if (!data.access_token) {
+      throw new Error("Instagram OAuth response missing access_token");
+    }
+
+    return {
+      accessToken: data.access_token,
+      userId: String(data.user_id || ""),
+      permissions: Array.isArray(data.permissions) ? data.permissions : undefined,
+    };
+  }
+
+  /**
+   * 3. Exchange short-lived token for 60-day long-lived Instagram User Access Token
+   * Endpoint: GET https://graph.instagram.com/access_token
+   */
+  public async exchangeShortLivedForLongLivedToken(
+    shortLivedToken: string
+  ): Promise<InstagramLongLivedTokenResponse> {
+    const appSecret = this.getAppSecret();
+
+    const params = new URLSearchParams({
+      grant_type: "ig_exchange_token",
+      client_secret: appSecret,
+      access_token: shortLivedToken.trim(),
+    });
+
+    const url = `https://graph.instagram.com/access_token?${params.toString()}`;
+
+    const res = await fetch(url, { method: "GET" });
+    const data = (await res.json()) as any;
+
+    if (!res.ok || data.error) {
+      const errorMessage =
+        data.error?.message ||
+        `Instagram long-lived token exchange failed with HTTP ${res.status}`;
+      throw new Error(`Instagram long-lived token exchange failed: ${errorMessage}`);
+    }
+
+    if (!data.access_token) {
+      throw new Error("Instagram long-lived token response missing access_token");
+    }
+
+    return {
+      accessToken: data.access_token,
+      tokenType: data.token_type || "bearer",
+      expiresIn: Number(data.expires_in) || 5184000, // 60 days
+    };
+  }
+
+  /**
+   * 4. Refresh long-lived Instagram User Access Token
+   * Endpoint: GET https://graph.instagram.com/refresh_access_token
+   * Must be at least 24 hours old and not yet expired.
+   */
+  public async refreshLongLivedToken(
+    longLivedToken: string
+  ): Promise<InstagramLongLivedTokenResponse> {
+    const params = new URLSearchParams({
+      grant_type: "ig_refresh_token",
+      access_token: longLivedToken.trim(),
+    });
+
+    const url = `https://graph.instagram.com/refresh_access_token?${params.toString()}`;
+
+    const res = await fetch(url, { method: "GET" });
+    const data = (await res.json()) as any;
+
+    if (!res.ok || data.error) {
+      const errorMessage =
+        data.error?.message ||
+        `Instagram token refresh failed with HTTP ${res.status}`;
+      throw new Error(`Instagram token refresh failed: ${errorMessage}`);
+    }
+
+    if (!data.access_token) {
+      throw new Error("Instagram token refresh response missing access_token");
+    }
+
+    return {
+      accessToken: data.access_token,
+      tokenType: data.token_type || "bearer",
+      expiresIn: Number(data.expires_in) || 5184000,
+    };
+  }
+
+  /**
+   * 5. Fetch Instagram user profile using Instagram Graph API
+   * Endpoint: GET https://graph.instagram.com/{version}/me
+   *
+   * Note on IDs returned by Meta:
+   * - `id` is the app-scoped ID.
+   * - `user_id` is the Instagram Professional Account ID used in webhook `entry.id`.
+   * We prioritize `user_id` so the stored ID matches incoming webhook payloads.
+   */
+  public async getInstagramUserProfile(
+    accessToken: string
+  ): Promise<InstagramUserProfile> {
+    const version = this.getApiVersion();
+    const fields = "id,user_id,username,name,account_type,profile_picture_url";
+    const url = `https://graph.instagram.com/${version}/me?fields=${fields}&access_token=${encodeURIComponent(
+      accessToken.trim()
+    )}`;
+
+    const res = await fetch(url, { method: "GET" });
+    const data = (await res.json()) as any;
+
+    if (!res.ok || data.error) {
+      const errorMessage =
+        data.error?.message ||
+        `Failed to fetch Instagram user profile with HTTP ${res.status}`;
+      throw new Error(`Instagram profile query failed: ${errorMessage}`);
+    }
+
+    // Handle both direct object response and data[0] array wrapper
+    const profileData =
+      Array.isArray(data.data) && data.data.length > 0 ? data.data[0] : data;
+
+    // user_id is the professional account ID (matches webhook entry.id); id is app-scoped ID
+    const professionalAccountId = String(
+      profileData.user_id || profileData.id || ""
+    );
+    if (!professionalAccountId || !profileData.username) {
+      throw new Error("Instagram profile response missing user_id/id or username");
+    }
+
+    return {
+      id: professionalAccountId, // Always the professional account ID
+      appScopedId: profileData.id ? String(profileData.id) : undefined,
+      username: profileData.username,
+      name: profileData.name,
+      accountType: profileData.account_type,
+      profilePictureUrl: profileData.profile_picture_url,
+    };
+  }
+
+  /**
+   * 6. Account-level webhook subscription for Instagram Login
+   * Endpoint: POST https://graph.instagram.com/{version}/{ig_user_id}/subscribed_apps
+   * Subscribes the account's events (comments) using the Instagram User access token.
+   */
+  public async subscribeAccountToWebhooks(
+    igUserId: string,
+    accessToken: string,
+    subscribedFields: string = process.env.INSTAGRAM_SUBSCRIBED_FIELDS || "comments"
+  ): Promise<{ success: boolean; data?: any; error?: string }> {
+    const version = this.getApiVersion();
+    const url = `https://graph.instagram.com/${version}/${igUserId}/subscribed_apps`;
+
+    const bodyParams = new URLSearchParams({
+      subscribed_fields: subscribedFields,
+      access_token: accessToken.trim(),
+    });
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: bodyParams.toString(),
+      });
+
+      const data = (await res.json()) as any;
+
+      if (!res.ok || data.error || data.success === false) {
+        const errorMessage =
+          data.error?.message ||
+          data.error?.error_user_msg ||
+          `Instagram subscribed_apps request failed with HTTP ${res.status}`;
+        console.error(
+          `[Instagram Subscribed Apps] Failed to subscribe account ${igUserId}:`,
+          errorMessage
+        );
+        return { success: false, data, error: errorMessage };
+      }
+
+      console.log(
+        `[Instagram Subscribed Apps] Successfully subscribed account ${igUserId} to fields: ${subscribedFields}`
+      );
+      return { success: true, data };
+    } catch (err: any) {
+      console.error(
+        `[Instagram Subscribed Apps] Network or unexpected error for account ${igUserId}:`,
+        err.message
+      );
+      return { success: false, data: { error: err.message }, error: err.message };
+    }
+  }
+
+  /**
+   * 7. Private reply helper (direct message to a commenter)
+   * Endpoint: POST https://graph.instagram.com/{version}/{ig_user_id}/messages
+   * Permissions required for Instagram Login (per official Meta Private Replies documentation):
+   * - instagram_business_basic
+   * - instagram_business_manage_comments
+   * (instagram_business_manage_messages is NOT required for private replies)
+   *
+   * Meta Rules & Policies:
+   * - Strictly 1 private reply per comment ID.
+   * - Standard comments (Posts, Reels, Ads): Must be sent within 7 days of comment creation.
+   * - Live comments: Disabled for now per product requirements.
+   * - recipient object must specify comment_id.
+   */
+  public async sendPrivateReply(
+    igUserId: string,
+    accessToken: string,
+    params: {
+      commentId: string;
+      messageText: string;
+      commentCreatedAt?: Date | number;
+    }
+  ): Promise<{ recipientId?: string; messageId?: string }> {
+    if (!params.commentId || !params.messageText) {
+      throw new PrivateReplyError(
+        "Missing required commentId or messageText for private reply",
+        { isDefiniteFailure: true }
+      );
+    }
+
+    const now = Date.now();
+    const commentTime = params.commentCreatedAt
+      ? params.commentCreatedAt instanceof Date
+        ? params.commentCreatedAt.getTime()
+        : typeof params.commentCreatedAt === "number"
+        ? params.commentCreatedAt
+        : new Date(params.commentCreatedAt).getTime()
+      : undefined;
+
+    // Enforce 7-day time window for standard comments
+    if (commentTime) {
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      if (now - commentTime > sevenDaysMs) {
+        throw new PrivateReplyError(
+          "Private reply cannot be sent: comment is older than 7 days",
+          { isDefiniteFailure: true }
+        );
+      }
+    }
+
+    const version = this.getApiVersion();
+    const url = `https://graph.instagram.com/${version}/${igUserId}/messages`;
+
+    const payload = {
+      recipient: {
+        comment_id: params.commentId,
+      },
+      message: {
+        text: params.messageText,
+      },
+    };
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken.trim()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (networkErr: any) {
+      // Network timeout / connection drop: delivery status is UNCERTAIN
+      throw new PrivateReplyError(
+        `Network error dispatching private reply: ${networkErr.message}`,
+        { isUncertainDelivery: true }
+      );
+    }
+
+    if (res.status >= 500) {
+      // 5xx Server Error from Meta: delivery status is UNCERTAIN
+      throw new PrivateReplyError(
+        `Meta API server error with HTTP ${res.status}`,
+        { isUncertainDelivery: true, status: res.status }
+      );
+    }
+
+    let data: any;
+    try {
+      data = await res.json();
+    } catch {
+      throw new PrivateReplyError(
+        `Invalid response from Meta API with HTTP ${res.status}`,
+        { isUncertainDelivery: true, status: res.status }
+      );
+    }
+
+    if (!res.ok || data.error) {
+      // 4xx Client Error: Meta definitively rejected the request without sending message
+      const errorMessage =
+        data.error?.message ||
+        `Private reply request failed with HTTP ${res.status}`;
+      throw new PrivateReplyError(`Private reply failed: ${errorMessage}`, {
+        isDefiniteFailure: true,
+        status: res.status,
+        code: data.error?.code,
+      });
+    }
+
+    if (!data.message_id) {
+      throw new PrivateReplyError("Meta API response missing message_id", {
+        isUncertainDelivery: true,
+        status: res.status,
+      });
+    }
+
+    return {
+      recipientId: data.recipient_id,
+      messageId: data.message_id,
+    };
+  }
+}
+
+export const instagramOAuthService = new InstagramOAuthService();
+
+===== src/engine/engine.ts =====
+import type {
+  AutomationRule,
+  EngineSelectionResult,
+  IExecutionHistoryStore,
+  NormalizedCommentEvent,
+  RuleEvaluationResult,
+} from "./types.js";
+import { normalizeComment } from "./normalizer.js";
+import { evaluateRule, selectWinningRule } from "./evaluator.js";
+
+export interface EngineProcessOptions {
+  historyStore?: IExecutionHistoryStore;
+  autoRecordExecution?: boolean;
+  fallbackAccountId?: string;
+  now?: Date;
+}
+
+/**
+ * Evaluates an incoming Instagram comment against active automation rules,
+ * deterministically selects a single winning rule, and validates cooldown
+ * and duplicate execution constraints.
+ */
+export async function processCommentAutomation(
+  commentInput: unknown,
+  rules: AutomationRule[],
+  options: EngineProcessOptions = {}
+): Promise<EngineSelectionResult> {
+  const { historyStore, autoRecordExecution = false, fallbackAccountId, now = new Date() } = options;
+
+  // 1. Normalize comment event
+  const normalizedComment: NormalizedCommentEvent =
+    "normalizedText" in (commentInput as Record<string, unknown>)
+      ? (commentInput as NormalizedCommentEvent)
+      : normalizeComment(commentInput, fallbackAccountId);
+
+  // 2. Evaluate all rules
+  const evaluatedRules: RuleEvaluationResult[] = rules.map((rule) =>
+    evaluateRule(normalizedComment, rule)
+  );
+
+  // 3. Select single winning rule deterministically
+  const winningResult = selectWinningRule(evaluatedRules);
+
+  if (!winningResult) {
+    return {
+      normalizedComment,
+      selectedRule: null,
+      evaluationStatus: null,
+      executionStatus: "SKIPPED",
+      skipReason: "NO_RULES_MATCHED",
+      evaluatedRules,
+    };
+  }
+
+  const winningRule = winningResult.rule;
+
+  // 4. Guard against self-commenting (Account owner commenting on their own post)
+  if (
+    normalizedComment.commenterId &&
+    normalizedComment.instagramAccountId &&
+    normalizedComment.commenterId === normalizedComment.instagramAccountId
+  ) {
+    return {
+      normalizedComment,
+      selectedRule: winningRule,
+      evaluationStatus: winningResult.status,
+      matchedKeyword: winningResult.matchedKeyword,
+      executionStatus: "SKIPPED",
+      skipReason: "SELF_COMMENT",
+      evaluatedRules,
+    };
+  }
+
+  // 5. Check duplicate comment execution (if history store provided)
+  if (historyStore) {
+    const isDuplicate = await historyStore.hasExecutedComment(
+      normalizedComment.commentId,
+      winningRule.id
+    );
+
+    if (isDuplicate) {
+      return {
+        normalizedComment,
+        selectedRule: winningRule,
+        evaluationStatus: winningResult.status,
+        matchedKeyword: winningResult.matchedKeyword,
+        executionStatus: "SKIPPED",
+        skipReason: "DUPLICATE_COMMENT",
+        evaluatedRules,
+      };
+    }
+
+    // 6. Check user cooldown (if configured on winning rule)
+    const cooldownMinutes = winningRule.cooldown?.userCooldownMinutes;
+    if (cooldownMinutes && cooldownMinutes > 0) {
+      const lastExecution = await historyStore.getLastExecutionTime(
+        normalizedComment.commenterId,
+        winningRule.id
+      );
+
+      if (lastExecution) {
+        const elapsedMinutes =
+          (now.getTime() - lastExecution.getTime()) / (1000 * 60);
+
+        if (elapsedMinutes < cooldownMinutes) {
+          return {
+            normalizedComment,
+            selectedRule: winningRule,
+            evaluationStatus: winningResult.status,
+            matchedKeyword: winningResult.matchedKeyword,
+            executionStatus: "SKIPPED",
+            skipReason: "COOLDOWN_ACTIVE",
+            evaluatedRules,
+          };
+        }
+      }
+    }
+
+    // 7. Auto-record execution if requested
+    if (autoRecordExecution) {
+      await historyStore.recordExecution({
+        commentId: normalizedComment.commentId,
+        commenterId: normalizedComment.commenterId,
+        ruleId: winningRule.id,
+        executedAt: now,
+      });
+    }
+  }
+
+  // 8. Winning rule is fully eligible for execution
+  return {
+    normalizedComment,
+    selectedRule: winningRule,
+    evaluationStatus: winningResult.status,
+    matchedKeyword: winningResult.matchedKeyword,
+    executionStatus: "ELIGIBLE",
+    evaluatedRules,
+  };
+}
