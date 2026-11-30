@@ -69,8 +69,12 @@ export function ReachwaveFaq() {
       {FAQ_ITEMS.map((item, idx) => {
         const isOpen = openId === item.id;
         return (
-          <div
+          <motion.div
             key={item.id}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+            whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.42, delay: idx * 0.045, ease: [0.22, 1, 0.36, 1] }}
             className={`overflow-hidden rounded-[22px] border border-black transition-colors duration-200 ${
               isOpen ? "bg-[#dceeff]" : "bg-white hover:bg-[#f5f9ff]"
             }`}
@@ -131,7 +135,7 @@ export function ReachwaveFaq() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+          </motion.div>
         );
       })}
     </div>

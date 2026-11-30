@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Barlow_Condensed, Plus_Jakarta_Sans } from "next/font/google";
 import { AppHeader } from "../components/AppHeader";
+import { ReachwaveCursor } from "../components/ReachwaveCursor";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export default function RootLayout({
     >
       <body>
         <ClerkProvider>
+          <ReachwaveCursor />
           <AppHeader />
           {children}
         </ClerkProvider>

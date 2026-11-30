@@ -374,7 +374,7 @@ export function HowItWorksShowcase() {
       ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative mx-auto flex w-full max-w-[580px] flex-col items-center lg:mx-0"
+      className="relative mx-auto flex w-full max-w-[540px] flex-col items-center lg:mr-0 lg:ml-auto"
     >
       {/* 3D Perspective Stage */}
       <div className="relative flex w-full items-center justify-center py-4 sm:py-5 [perspective:1200px]">

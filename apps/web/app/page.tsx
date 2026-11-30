@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Show } from "@clerk/nextjs";
 import { Suspense } from "react";
@@ -7,7 +8,14 @@ import { ReachwaveFaq } from "../components/ReachwaveFaq";
 import { ReachwaveFeaturesBento } from "../components/ReachwaveFeaturesBento";
 import { ReachwaveNav } from "../components/ReachwaveNav";
 import { ReachwaveBandWave } from "../components/ReachwaveBandWave";
-import { ReachwaveLivePreview } from "../components/ReachwaveLivePreview";
+import { ReachwaveBeforeAfter } from "../components/ReachwaveBeforeAfter";
+import {
+  ReachwaveSmoothScroll,
+  ScrollHeroStage,
+  ScrollParallax,
+  ScrollReveal,
+  ScrollSheet,
+} from "../components/ReachwaveScrollMotion";
 import TechText from "../components/TechText";
 import {
   ReachwaveLogoMark,
@@ -26,9 +34,69 @@ const MARQUEE_PHRASES = [
   "BUILT FOR CREATORS & BRANDS",
 ];
 
+function InstagramIcon() {
+  return (
+    <svg
+      width="38"
+      height="38"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <defs>
+        <radialGradient
+          id="rw-cta-ig-grad"
+          cx="0.3"
+          cy="1.07"
+          r="1.5"
+        >
+          <stop offset="0%" stopColor="#fdf497" />
+          <stop offset="5%" stopColor="#fdf497" />
+          <stop offset="45%" stopColor="#fd5949" />
+          <stop offset="60%" stopColor="#d6249f" />
+          <stop offset="92%" stopColor="#285aeb" />
+        </radialGradient>
+      </defs>
+      <rect
+        x="2.2"
+        y="2.2"
+        width="19.6"
+        height="19.6"
+        rx="5.6"
+        stroke="url(#rw-cta-ig-grad)"
+        strokeWidth="2.1"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="4.3"
+        stroke="url(#rw-cta-ig-grad)"
+        strokeWidth="2.1"
+      />
+      <circle cx="17.3" cy="6.7" r="1.35" fill="url(#rw-cta-ig-grad)" />
+    </svg>
+  );
+}
+
+function ConnectInstagramLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-7 py-3.5 text-[15px]!`}
+    >
+      <CubeFlipLabel label="Connect" />
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Link>
+  );
+}
+
 export default function HomePage() {
   return (
     <div className={styles.pageRoot}>
+      <ReachwaveSmoothScroll />
+
       {/* Top Scrolling Marquee */}
       <div className={styles.marqueeStrip} aria-label="Highlights">
         <div className={styles.marqueeTrack}>
@@ -43,17 +111,39 @@ export default function HomePage() {
       {/* 1. Navigation + 2. Hero */}
       <section className={styles.bandSky}>
         <ReachwaveNav />
-        <ReachwaveBandWave variant="hero" className="top-[24%] sm:top-[22%]" />
+        <ScrollParallax
+          fromY={-16}
+          toY={28}
+          className="pointer-events-none absolute inset-x-0 top-[24%] z-[1] h-[200px] sm:top-[22%] sm:h-[260px] lg:h-[340px]"
+        >
+          <ReachwaveBandWave variant="hero" className="top-0" />
+        </ScrollParallax>
 
-        <div className={styles.heroContainer}>
+        <ScrollHeroStage className={styles.heroContainer}>
           <div className={styles.heroStage}>
-            <StickerRocket className={styles.stickerHeroRocket} />
-            <StickerCommentBubble className={styles.stickerHeroComment} />
-            <StickerCheck className={styles.stickerHeroCheck} />
-            <StickerDmCard className={styles.stickerHeroDm} />
+            <div className={styles.stickerHeroRocket}>
+              <ScrollParallax fromY={14} toY={-28}>
+                <StickerRocket />
+              </ScrollParallax>
+            </div>
+            <div className={styles.stickerHeroComment}>
+              <ScrollParallax fromY={20} toY={-36}>
+                <StickerCommentBubble />
+              </ScrollParallax>
+            </div>
+            <div className={styles.stickerHeroCheck}>
+              <ScrollParallax fromY={12} toY={-20}>
+                <StickerCheck />
+              </ScrollParallax>
+            </div>
+            <div className={styles.stickerHeroDm}>
+              <ScrollParallax fromY={18} toY={-28}>
+                <StickerDmCard />
+              </ScrollParallax>
+            </div>
 
             <h1 className="sr-only">REACHWAVE</h1>
-            <div className="relative z-[2] mx-auto h-[168px] w-full max-w-[1280px] scale-y-[1.26] sm:h-[230px] sm:scale-y-[1.3] lg:h-[285px] lg:scale-y-[1.34]">
+            <div className="relative z-[2] mx-auto h-[136px] w-full max-w-[1280px] scale-y-[1.36] sm:h-[230px] sm:scale-y-[1.3] lg:h-[285px] lg:scale-y-[1.34]">
               <TechText
                 text="REACHWAVE"
                 fontWeight={800}
@@ -130,52 +220,45 @@ export default function HomePage() {
               <CubeFlipLabel label="See How It Works" />
             </a>
           </div>
-        </div>
+        </ScrollHeroStage>
       </section>
 
-      {/* 3. Product Introduction */}
+      {/* 3. Product Introduction — Before vs After */}
       <section id="product" className={styles.sheetBackdropSky}>
-        <div className={`${styles.bandSheet} ${styles.bandWhite}`}>
-          <ReachwaveBandWave variant="intro" className="top-[18%] sm:top-[20%]" />
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandWhite}`}>
+          <ScrollParallax
+            fromY={-18}
+            toY={24}
+            className="pointer-events-none absolute inset-x-0 top-[52%] z-[1] h-[200px] sm:top-[54%] sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="intro" className="top-0 opacity-85" />
+          </ScrollParallax>
           <div className={styles.container}>
-            <div className={styles.introGrid}>
-              <div>
-                <h2 className={`${styles.displayText} ${styles.introTitle}`}>
-                  YOUR IG INBOX,
-                  <br />
-                  ON AUTOPILOT.
-                </h2>
-                <p className={styles.introBody}>
-                  Stop pasting the same link into dozens of DMs after a Reel takes off.
-                  Connect your Instagram Professional account once, define your trigger
-                  words, and let Reachwave deliver links, offers, and replies in under a
-                  second.
-                </p>
-                <div className={styles.introTags}>
-                  <span className={`${styles.stickerChip} ${styles.chipMint}`}>
-                    One DM per comment lock
-                  </span>
-                  <span className={`${styles.stickerChip} ${styles.chipLavender}`}>
-                    Meta Official Graph API
-                  </span>
-                  <span className={`${styles.stickerChip} ${styles.chipSunburst}`}>
-                    Cooldown &amp; self-comment safe
-                  </span>
-                </div>
-              </div>
+            <ScrollReveal className="relative z-[3] mb-8">
+              <h2 className={`${styles.displayText} ${styles.introTitle} m-0!`}>
+                YOUR IG INBOX,
+                <br />
+                ON AUTOPILOT.
+              </h2>
+            </ScrollReveal>
 
-              <ReachwaveLivePreview />
-            </div>
+            <ReachwaveBeforeAfter />
           </div>
-        </div>
+        </ScrollSheet>
       </section>
 
       {/* 4. Interactive 3D How It Works Showcase */}
       <section id="how-it-works" className={styles.sheetBackdropWhite}>
-        <div className={`${styles.bandSheet} ${styles.bandSky}`}>
-          <ReachwaveBandWave variant="cta" className="top-[14%] opacity-85 sm:top-[18%]" />
-          <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:py-24">
-            <div className="flex flex-col items-start text-left">
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandSky}`}>
+          <ScrollParallax
+            fromY={-18}
+            toY={24}
+            className="pointer-events-none absolute inset-x-0 top-[14%] z-[1] h-[200px] sm:top-[18%] sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="cta" className="top-0 opacity-85" />
+          </ScrollParallax>
+          <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24">
+            <ScrollReveal className="flex flex-col items-start text-left">
               <h2 className={`${styles.displayText} text-[clamp(52px,8vw,112px)] leading-[0.82]`}>
                 FROM COMMENT
                 <br />
@@ -216,97 +299,114 @@ export default function HomePage() {
                   </Show>
                 </Suspense>
               </div>
-            </div>
+            </ScrollReveal>
 
-            <HowItWorksShowcase />
+            <ScrollReveal delay={0.1}>
+              <HowItWorksShowcase />
+            </ScrollReveal>
           </div>
-        </div>
+        </ScrollSheet>
       </section>
 
       {/* 5. Features */}
       <section id="features" className={styles.sheetBackdropSky}>
-        <div className={`${styles.bandSheet} ${styles.bandWhite}`}>
-          <ReachwaveBandWave variant="features" className="top-[54%] opacity-85 sm:top-[50%]" />
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandWhite}`}>
+          <ScrollParallax
+            fromY={-18}
+            toY={24}
+            className="pointer-events-none absolute inset-x-0 top-[54%] z-[1] h-[200px] sm:top-[50%] sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="features" className="top-0 opacity-85" />
+          </ScrollParallax>
           <div className={styles.container}>
-            <div className={styles.featuresHeader}>
+            <ScrollReveal className={styles.featuresHeader}>
               <h2 className={`${styles.displayText} ${styles.featuresTitle}`}>
                 BUILT FOR
                 <br />
                 REAL CREATORS.
               </h2>
-            </div>
+            </ScrollReveal>
 
             <ReachwaveFeaturesBento />
           </div>
-        </div>
+        </ScrollSheet>
       </section>
 
       {/* 6. CTA */}
       <section className={styles.sheetBackdropWhite}>
-        <div className={`${styles.bandSheet} ${styles.bandSky}`}>
-          <ReachwaveBandWave variant="how" className="top-[6%] sm:top-[10%]" />
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandSky}`}>
+          <ScrollParallax
+            fromY={-16}
+            toY={22}
+            className="pointer-events-none absolute inset-x-0 top-[6%] z-[1] h-[200px] sm:top-[10%] sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="how" className="top-0" />
+          </ScrollParallax>
           <div className={styles.ctaContainer}>
-            <div className={styles.ctaStage}>
-              <StickerRocket className={styles.ctaStickerLeft} />
-              <StickerCheck className={styles.ctaStickerRight} />
+            <ScrollReveal className={styles.ctaStage}>
+              <div className={styles.ctaStickerLeft}>
+                <ScrollParallax fromY={16} toY={-24}>
+                  <StickerRocket />
+                </ScrollParallax>
+              </div>
+              <div className={styles.ctaStickerRight}>
+                <ScrollParallax fromY={22} toY={-30}>
+                  <StickerCheck />
+                </ScrollParallax>
+              </div>
               <h2 className={`${styles.displayText} ${styles.ctaTitle}`}>
                 STOP REPLYING
                 <br />
                 MANUALLY.
               </h2>
-            </div>
+            </ScrollReveal>
 
-            <p className={`${styles.subhead} ${styles.ctaSub}`}>
-              Connect your Instagram account, set your first keyword rule, and turn
-              every comment section into an always-on DM funnel.
-            </p>
+            <ScrollReveal
+              delay={0.1}
+              className="relative z-[3] mt-6 w-full max-w-[660px]"
+            >
+              <div className="w-full rounded-[28px] border border-black bg-white p-7 text-left shadow-[0_14px_34px_rgba(0,0,0,0.08)] sm:p-10">
+                <div className="flex items-center gap-3.5">
+                  <InstagramIcon />
+                  <span className="text-[28px] font-extrabold tracking-[-0.02em] text-black sm:text-[34px]">
+                    Instagram
+                  </span>
+                </div>
 
-            <div className={styles.heroCtas}>
-              <Suspense
-                fallback={
-                  <Link
-                    href="/sign-up"
-                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                  >
-                    <CubeFlipLabel label="Get Started Now" />
-                  </Link>
-                }
-              >
-                <Show when="signed-out">
-                  <Link
-                    href="/sign-up"
-                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                  >
-                    <CubeFlipLabel label="Get Started Now" />
-                  </Link>
-                  <Link
-                    href="/sign-in"
-                    className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                  >
-                    <CubeFlipLabel label="Login" />
-                  </Link>
-                </Show>
-                <Show when="signed-in">
-                  <Link
-                    href="/dashboard"
-                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                  >
-                    <CubeFlipLabel label="Go to Dashboard" />
-                  </Link>
-                </Show>
-              </Suspense>
-            </div>
+                <p className="mt-4 max-w-[540px] text-[17px] leading-[1.48] font-medium tracking-[-0.01em] text-black/85 sm:text-[19px]">
+                  Connect your Instagram account, set your first keyword rule, and turn
+                  every comment section into an always-on DM funnel.
+                </p>
+
+                <div className="mt-8">
+                  <Suspense fallback={<ConnectInstagramLink href="/sign-in" />}>
+                    <Show when="signed-out">
+                      <ConnectInstagramLink href="/sign-in" />
+                    </Show>
+                    <Show when="signed-in">
+                      <ConnectInstagramLink href="/dashboard" />
+                    </Show>
+                  </Suspense>
+                </div>
+              </div>
+            </ScrollReveal>
           </div>
-        </div>
+        </ScrollSheet>
       </section>
 
       {/* 7. FAQ + Footer */}
       <section id="faq" className={styles.sheetBackdropSky}>
-        <div className={`${styles.bandSheet} ${styles.bandGray}`}>
-          <ReachwaveBandWave variant="intro" className="top-4 opacity-90 sm:top-8" />
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandGray}`}>
+          <ScrollParallax
+            fromY={-14}
+            toY={20}
+            className="pointer-events-none absolute inset-x-0 top-4 z-[1] h-[200px] sm:top-8 sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="intro" className="top-0 opacity-90" />
+          </ScrollParallax>
           <div className={styles.container}>
             <div className="relative z-[3] grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">
-              <div className="flex flex-col items-start text-left">
+              <ScrollReveal className="flex flex-col items-start text-left">
                 <h2
                   className={`${styles.displayText} text-[clamp(52px,8vw,108px)] leading-[0.82]`}
                 >
@@ -320,10 +420,10 @@ export default function HomePage() {
                   account and automating comment replies.
                 </p>
 
-                <div className="mt-6 hidden -rotate-6 lg:block">
+                <ScrollParallax fromY={18} toY={-22} className="mt-6 hidden -rotate-6 lg:block">
                   <StickerCommentBubble />
-                </div>
-              </div>
+                </ScrollParallax>
+              </ScrollReveal>
 
               <ReachwaveFaq />
             </div>
@@ -341,7 +441,7 @@ export default function HomePage() {
               </p>
             </div>
           </footer>
-        </div>
+        </ScrollSheet>
       </section>
     </div>
   );

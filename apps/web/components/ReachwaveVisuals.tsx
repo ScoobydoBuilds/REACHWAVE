@@ -29,7 +29,13 @@ export function ReachwaveLogoMark({ size = 36 }: { size?: number }) {
 export function StickerRocket({ className }: { className?: string }) {
   return (
     <div className={className} aria-hidden="true">
-      <svg width="92" height="92" viewBox="0 0 92 92" fill="none">
+      <svg
+        width="92"
+        height="92"
+        viewBox="0 0 92 92"
+        fill="none"
+        className="will-change-transform animate-sticker-float-a motion-reduce:animate-none"
+      >
         {/* Solid ink offset backing */}
         <path
           d="M25 14L74 11C79.5 10.7 84 15 84 20.5V69.5C84 75 79.5 79.5 74 79.5H25C19.5 79.5 15 75 15 69.5V54.5C18.8 54.5 21.5 51.4 21.5 47.5C21.5 43.6 18.8 40.5 15 40.5V24C15 18.5 19.5 14.3 25 14Z"
@@ -71,7 +77,13 @@ export function StickerRocket({ className }: { className?: string }) {
 export function StickerCommentBubble({ className }: { className?: string }) {
   return (
     <div className={className} aria-hidden="true">
-      <svg width="98" height="82" viewBox="0 0 98 82" fill="none">
+      <svg
+        width="98"
+        height="82"
+        viewBox="0 0 98 82"
+        fill="none"
+        className="will-change-transform animate-sticker-float-b motion-reduce:animate-none"
+      >
         {/* Ink offset backing */}
         <path
           d="M20 10H74C82.8 10 90 17.2 90 26V48C90 56.8 82.8 64 74 64H42L24 75V64H20C11.2 64 4 56.8 4 48V26C4 17.2 11.2 10 20 10Z"
@@ -106,7 +118,13 @@ export function StickerCommentBubble({ className }: { className?: string }) {
 export function StickerCheck({ className }: { className?: string }) {
   return (
     <div className={className} aria-hidden="true">
-      <svg width="88" height="88" viewBox="0 0 88 88" fill="none">
+      <svg
+        width="88"
+        height="88"
+        viewBox="0 0 88 88"
+        fill="none"
+        className="will-change-transform animate-sticker-float-c motion-reduce:animate-none"
+      >
         {/* Ink offset backing */}
         <path
           d="M42 6L51.5 12.2L62.8 10.8L67.6 21.2L78 26L76.6 37.3L82.8 46.8L76.6 56.3L78 67.6L67.6 72.4L62.8 82.8L51.5 81.4L42 87.6L32.5 81.4L21.2 82.8L16.4 72.4L6 67.6L7.4 56.3L1.2 46.8L7.4 37.3L6 26L16.4 21.2L21.2 10.8L32.5 12.2L42 6Z"
@@ -141,7 +159,13 @@ export function StickerCheck({ className }: { className?: string }) {
 export function StickerDmCard({ className }: { className?: string }) {
   return (
     <div className={className} aria-hidden="true">
-      <svg width="102" height="90" viewBox="0 0 102 90" fill="none">
+      <svg
+        width="102"
+        height="90"
+        viewBox="0 0 102 90"
+        fill="none"
+        className="will-change-transform animate-sticker-float-a [animation-delay:-2.1s] motion-reduce:animate-none"
+      >
         {/* Ink offset backing */}
         <rect x="7" y="13" width="88" height="72" rx="18" fill="#000000" />
         {/* White sticker body */}
@@ -214,7 +238,13 @@ export function StickerKeywordTag({
 }) {
   return (
     <div className={className} aria-hidden="true">
-      <svg width="114" height="62" viewBox="0 0 114 62" fill="none">
+      <svg
+        width="114"
+        height="62"
+        viewBox="0 0 114 62"
+        fill="none"
+        className="will-change-transform animate-sticker-float-b [animation-delay:-0.8s] motion-reduce:animate-none"
+      >
         {/* Ink offset backing */}
         <path
           d="M24 8H90C99.9 8 108 16.1 108 26V32C108 41.9 99.9 50 90 50H24L7 32.8C4.8 30.6 4.8 27.4 7 25.2L24 8Z"

@@ -4,6 +4,7 @@ import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
 import { ArrowRight, Check, Lock, Play, Send, ShieldCheck, Zap } from "lucide-react";
 import styles from "../app/page.module.css";
+import { ScrollReveal } from "./ReachwaveScrollMotion";
 import creatorDmPhoto from "../public/images/creators/creator-dm.jpg";
 import reelDeskPhoto from "../public/images/creators/reel-desk.jpg";
 import reelLifestylePhoto from "../public/images/creators/reel-lifestyle.jpg";
@@ -43,7 +44,8 @@ export function ReachwaveFeaturesBento() {
   return (
     <div className="relative z-[3] grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* 1. Instant DMs — Photo-First Dark Anchor Card (6 cols) */}
-      <article className="flex flex-col justify-between gap-5 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6 lg:col-span-6">
+      <ScrollReveal delay={0} className="flex lg:col-span-6">
+        <article className="flex w-full flex-col justify-between gap-5 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
         <div className="relative h-[300px] overflow-hidden rounded-[22px] border border-white/20 sm:h-[360px]">
           <Image
             src={creatorDmPhoto}
@@ -92,12 +94,14 @@ export function ReachwaveFeaturesBento() {
             1 DM / Comment
           </span>
         </div>
-      </article>
+        </article>
+      </ScrollReveal>
 
       {/* Right Stack (6 cols) */}
       <div className="flex flex-col gap-5 lg:col-span-6">
         {/* 2. Post Targeting — 3 Creator Reel Thumbnails (Sky Card) */}
-        <article className="flex flex-1 flex-col justify-between gap-4 rounded-[30px] border border-black bg-[#dceeff] p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+        <ScrollReveal delay={0.08} className="flex flex-1">
+          <article className="flex w-full flex-1 flex-col justify-between gap-4 rounded-[30px] border border-black bg-[#dceeff] p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
           <div className="grid grid-cols-3 gap-2.5">
             {CREATOR_REELS.map((reel) => {
               const highlighted = targetScope === "all" || Boolean(reel.pinned);
@@ -177,10 +181,12 @@ export function ReachwaveFeaturesBento() {
               })}
             </div>
           </div>
-        </article>
+          </article>
+        </ScrollReveal>
 
         {/* 3. No Double DMs — Visual Lock Funnel (White Card) */}
-        <article className="flex flex-col justify-between gap-4 rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+        <ScrollReveal delay={0.14}>
+          <article className="flex flex-col justify-between gap-4 rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
           <div className="flex items-center justify-between gap-2 rounded-[20px] border border-black bg-[#f7f9fc] p-3 sm:px-4">
             <div className="rounded-xl border border-black bg-white px-3 py-2 text-center">
               <p className="text-[15px] font-extrabold leading-none">2x</p>
@@ -225,7 +231,8 @@ export function ReachwaveFeaturesBento() {
               </span>
             </div>
           </div>
-        </article>
+          </article>
+        </ScrollReveal>
       </div>
     </div>
   );

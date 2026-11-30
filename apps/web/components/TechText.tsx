@@ -178,7 +178,7 @@ const TechText = ({
     let dpr = 1;
     let raf = 0;
     let last = performance.now();
-    let visible = false;
+    let visible = true;
     let alive = true;
     let layoutKey = '';
     let sizeDirty = true;
@@ -290,16 +290,22 @@ const TechText = ({
       const probe = scratchCtx;
       setFont(probe, s, s.fontSize);
       let m = probe.measureText(s.text);
-      const fit = Math.min(
-        1,
-        (width * 0.9) / Math.max(m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1),
-        (height * 0.66) / Math.max(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, 1)
+      const rawWidth = Math.max(m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.width, 1);
+      const rawHeight = Math.max(
+        m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
+        s.fontSize * 0.72,
+        1
       );
+      const fit = Math.min(1, (width * 0.9) / rawWidth, (height * 0.66) / rawHeight);
       const size = s.fontSize * fit;
       setFont(probe, s, size);
       m = probe.measureText(s.text);
-      const inkWidth = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-      const inkHeight = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      const inkWidth = Math.max(m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.width, 1);
+      const inkHeight = Math.max(
+        m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
+        size * 0.72,
+        1
+      );
       const margin = width * 0.05;
       const start =
         s.align === 'left' ? margin : s.align === 'right' ? width - margin - inkWidth : (width - inkWidth) / 2;
@@ -951,6 +957,9 @@ const TechText = ({
       });
       if (presence > 0.001) drawReveal(s);
       drawFrame(s, accent);
+      if (width > 10 && glyphs.length > 0 && canvas.dataset.painted !== 'true') {
+        canvas.dataset.painted = 'true';
+      }
 
       const settling =
         moving ||
@@ -971,6 +980,9 @@ const TechText = ({
 
     const resize = () => {
       sizeDirty = true;
+      layoutKey = '';
+      const rect = container.getBoundingClientRect();
+      if (rect.bottom > 0 && rect.top < window.innerHeight) visible = true;
       wake();
     };
 
@@ -1045,9 +1057,11 @@ const TechText = ({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
     window.addEventListener('resize', resize, { passive: true });
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      wake();
+    const intersectionObserver = new IntersectionObserver(entries => {
+      const latest = entries[entries.length - 1];
+      if (!latest) return;
+      visible = latest.isIntersecting || latest.intersectionRatio > 0;
+      if (visible) wake();
     });
     intersectionObserver.observe(container);
     const themeObserver = new MutationObserver(wake);
@@ -1056,7 +1070,10 @@ const TechText = ({
     }
     const schemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
     schemeQuery?.addEventListener?.('change', wake);
-    if (document.fonts) document.fonts.ready.then(fontsLoaded, fontsLoaded);
+    if (document.fonts) {
+      document.fonts.ready.then(fontsLoaded, fontsLoaded);
+      document.fonts.addEventListener?.('loadingdone', fontsLoaded);
+    }
 
     resize();
 
@@ -1069,6 +1086,7 @@ const TechText = ({
       intersectionObserver.disconnect();
       themeObserver.disconnect();
       schemeQuery?.removeEventListener?.('change', wake);
+      document.fonts?.removeEventListener?.('loadingdone', fontsLoaded);
       container.style.cursor = '';
       container.removeEventListener('pointermove', onMove);
       container.removeEventListener('pointerenter', onMove);
@@ -1083,6 +1101,9 @@ const TechText = ({
   return (
     <div ref={containerRef} className={`tech-text ${className}`.trim()} style={style} role="img" aria-label={text}>
       <canvas ref={canvasRef} className="tech-text-canvas" />
+      <span className="tech-text-fallback" aria-hidden="true">
+        {text}
+      </span>
     </div>
   );
 };
