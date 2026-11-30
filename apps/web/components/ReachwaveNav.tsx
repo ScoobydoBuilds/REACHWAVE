@@ -33,6 +33,9 @@ export function ReachwaveNav() {
           <a href="#features" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
             <CubeFlipLabel label="Features" />
           </a>
+          <a href="#faq" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
+            <CubeFlipLabel label="FAQ" />
+          </a>
           <button
             type="button"
             className={`${styles.plusBtn} ${CUBE_TRIGGER_CLASS}`}
@@ -99,6 +102,13 @@ export function ReachwaveNav() {
             onClick={() => setMenuOpen(false)}
           >
             <CubeFlipLabel label="Features" />
+          </a>
+          <a
+            href="#faq"
+            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
+            onClick={() => setMenuOpen(false)}
+          >
+            <CubeFlipLabel label="FAQ" />
           </a>
           <Suspense>
             <Show when="signed-out">

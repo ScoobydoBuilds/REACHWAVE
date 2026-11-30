@@ -976,8 +976,10 @@ const TechText = ({
 
     const locate = (e: PointerEvent) => {
       const rect = container.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
+      const sx = rect.width > 0 ? width / rect.width : 1;
+      const sy = rect.height > 0 ? height / rect.height : 1;
+      pointer.x = (e.clientX - rect.left) * sx;
+      pointer.y = (e.clientY - rect.top) * sy;
     };
     const onMove = (e: PointerEvent) => {
       locate(e);
@@ -1024,7 +1026,9 @@ const TechText = ({
         performance.now() - press.time < 450
       ) {
         const rect = container.getBoundingClientRect();
-        if (Math.hypot(e.clientX - rect.left - press.x, e.clientY - rect.top - press.y) < 6) kick(press.index);
+        const sx = rect.width > 0 ? width / rect.width : 1;
+        const sy = rect.height > 0 ? height / rect.height : 1;
+        if (Math.hypot((e.clientX - rect.left) * sx - press.x, (e.clientY - rect.top) * sy - press.y) < 6) kick(press.index);
       }
       press.index = -1;
       wake();

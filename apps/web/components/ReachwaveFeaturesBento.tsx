@@ -1,0 +1,232 @@
+"use client";
+
+import Image, { type StaticImageData } from "next/image";
+import { useState } from "react";
+import { ArrowRight, Check, Lock, Play, Send, ShieldCheck, Zap } from "lucide-react";
+import styles from "../app/page.module.css";
+import creatorDmPhoto from "../public/images/creators/creator-dm.jpg";
+import reelDeskPhoto from "../public/images/creators/reel-desk.jpg";
+import reelLifestylePhoto from "../public/images/creators/reel-lifestyle.jpg";
+import reelStudioPhoto from "../public/images/creators/reel-studio.jpg";
+
+type TargetScope = "reel" | "all";
+
+interface ReelPreview {
+  id: string;
+  image: StaticImageData;
+  alt: string;
+  pinned?: boolean;
+}
+
+const CREATOR_REELS: ReelPreview[] = [
+  {
+    id: "studio",
+    image: reelStudioPhoto,
+    alt: "Creator filming a skincare product Reel in a sunlit home studio",
+    pinned: true,
+  },
+  {
+    id: "lifestyle",
+    image: reelLifestylePhoto,
+    alt: "Lifestyle creator recording a vertical Reel on her smartphone",
+  },
+  {
+    id: "desk",
+    image: reelDeskPhoto,
+    alt: "Design creator preparing a camera and laptop desk tutorial Reel",
+  },
+];
+
+export function ReachwaveFeaturesBento() {
+  const [targetScope, setTargetScope] = useState<TargetScope>("reel");
+
+  return (
+    <div className="relative z-[3] grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* 1. Instant DMs — Photo-First Dark Anchor Card (6 cols) */}
+      <article className="flex flex-col justify-between gap-5 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6 lg:col-span-6">
+        <div className="relative h-[300px] overflow-hidden rounded-[22px] border border-white/20 sm:h-[360px]">
+          <Image
+            src={creatorDmPhoto}
+            alt="Creator smiling while checking automated Instagram replies on her phone"
+            fill
+            sizes="(max-width: 1024px) 100vw, 45vw"
+            className="object-cover object-[center_20%]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+
+          {/* Top latency pill */}
+          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-black bg-[#55db9c] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.04em] text-black uppercase">
+              <Zap className="h-3 w-3" aria-hidden="true" />
+              0.3s
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/75 px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] text-white uppercase backdrop-blur-xs">
+              <Lock className="h-2.5 w-2.5 text-[#55db9c]" aria-hidden="true" />
+              Meta API
+            </span>
+          </div>
+
+          {/* Bottom floating Comment -> DM visual strip */}
+          <div className="absolute inset-x-3.5 bottom-3.5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div className="w-fit rounded-xl border border-white/25 bg-black/80 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-xs">
+              <span className="text-white/60">@alex:</span> &ldquo;LINK&rdquo;
+            </div>
+
+            <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-black bg-[#4da2ff] px-3.5 py-2 text-[12px] font-extrabold text-black">
+              <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>DM Sent &rarr; Creator Kit</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+          <div>
+            <h3 className={`${styles.displayText} text-[44px] leading-[0.84] text-white! sm:text-[54px]`}>
+              INSTANT DMs
+            </h3>
+            <p className="mt-2 text-[15px] font-medium text-white/80">
+              Comment to inbox in under a second.
+            </p>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-[0.04em] text-white uppercase">
+            1 DM / Comment
+          </span>
+        </div>
+      </article>
+
+      {/* Right Stack (6 cols) */}
+      <div className="flex flex-col gap-5 lg:col-span-6">
+        {/* 2. Post Targeting — 3 Creator Reel Thumbnails (Sky Card) */}
+        <article className="flex flex-1 flex-col justify-between gap-4 rounded-[30px] border border-black bg-[#dceeff] p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+          <div className="grid grid-cols-3 gap-2.5">
+            {CREATOR_REELS.map((reel) => {
+              const highlighted = targetScope === "all" || Boolean(reel.pinned);
+              return (
+                <div
+                  key={reel.id}
+                  className={`relative aspect-[3/4] overflow-hidden rounded-[18px] border transition-all duration-200 ${
+                    highlighted
+                      ? "border-black opacity-100 ring-2 ring-black"
+                      : "border-black/35 opacity-55 grayscale-[35%]"
+                  }`}
+                >
+                  <Image
+                    src={reel.image}
+                    alt={reel.alt}
+                    fill
+                    sizes="(max-width: 1024px) 30vw, 15vw"
+                    className="object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+
+                  {reel.pinned && targetScope === "reel" && (
+                    <span className="absolute top-2 left-2 rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[10px] font-extrabold tracking-[0.04em] text-black uppercase">
+                      #1 Pin
+                    </span>
+                  )}
+
+                  <span
+                    className={`absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full border border-black ${
+                      highlighted ? "bg-[#55db9c] text-black" : "bg-black/65 text-white"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {highlighted ? <Check className="h-3.5 w-3.5" /> : <Play className="h-3 w-3" />}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 className={`${styles.displayText} text-[40px] leading-[0.84] sm:text-[46px]`}>
+                POST TARGETING
+              </h3>
+              <p className="mt-1.5 text-[15px] font-medium text-black/85">
+                One Reel or your whole feed.
+              </p>
+            </div>
+
+            <div
+              className="inline-flex rounded-full border border-black bg-white p-1"
+              role="tablist"
+              aria-label="Targeting mode"
+            >
+              {(
+                [
+                  { id: "reel", label: "1 Reel" },
+                  { id: "all", label: "All Posts" },
+                ] as const
+              ).map((tab) => {
+                const selected = targetScope === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setTargetScope(tab.id)}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold tracking-[0.04em] uppercase transition-colors ${
+                      selected ? "bg-black text-white" : "text-black hover:bg-[#edf5ff]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </article>
+
+        {/* 3. No Double DMs — Visual Lock Funnel (White Card) */}
+        <article className="flex flex-col justify-between gap-4 rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+          <div className="flex items-center justify-between gap-2 rounded-[20px] border border-black bg-[#f7f9fc] p-3 sm:px-4">
+            <div className="rounded-xl border border-black bg-white px-3 py-2 text-center">
+              <p className="text-[15px] font-extrabold leading-none">2x</p>
+              <p className="mt-1 text-[10px] font-bold tracking-[0.04em] text-black/60 uppercase">
+                Comments
+              </p>
+            </div>
+
+            <ArrowRight className="h-4 w-4 shrink-0 text-black/50" aria-hidden="true" />
+
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#ffd731] px-3.5 py-2 text-[11px] font-extrabold tracking-[0.04em] uppercase">
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Atomic Lock
+            </div>
+
+            <ArrowRight className="h-4 w-4 shrink-0 text-black/50" aria-hidden="true" />
+
+            <div className="rounded-xl border border-black bg-[#55db9c] px-3 py-2 text-center">
+              <p className="text-[15px] font-extrabold leading-none">1x</p>
+              <p className="mt-1 text-[10px] font-bold tracking-[0.04em] text-black uppercase">
+                DM Sent
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 className={`${styles.displayText} text-[40px] leading-[0.84] sm:text-[46px]`}>
+                NO DOUBLE DMs
+              </h3>
+              <p className="mt-1.5 text-[15px] font-medium text-black/85">
+                One reply per comment, every time.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="rounded-full border border-black bg-[#e9ccff] px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] uppercase">
+                24h Cooldown
+              </span>
+              <span className="rounded-full border border-black bg-[#f3f3f3] px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] uppercase">
+                Self-Skip
+              </span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}

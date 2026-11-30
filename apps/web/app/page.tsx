@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Show } from "@clerk/nextjs";
 import { Suspense } from "react";
 import { CUBE_TRIGGER_CLASS, CubeFlipLabel } from "../components/CubeFlipLabel";
+import { HowItWorksShowcase } from "../components/HowItWorksShowcase";
+import { ReachwaveFaq } from "../components/ReachwaveFaq";
+import { ReachwaveFeaturesBento } from "../components/ReachwaveFeaturesBento";
 import { ReachwaveNav } from "../components/ReachwaveNav";
 import { ReachwaveBandWave } from "../components/ReachwaveBandWave";
 import { ReachwaveLivePreview } from "../components/ReachwaveLivePreview";
@@ -11,7 +14,6 @@ import {
   StickerCheck,
   StickerCommentBubble,
   StickerDmCard,
-  StickerKeywordTag,
   StickerRocket,
 } from "../components/ReachwaveVisuals";
 import styles from "./page.module.css";
@@ -44,11 +46,6 @@ export default function HomePage() {
         <ReachwaveBandWave variant="hero" className="top-[24%] sm:top-[22%]" />
 
         <div className={styles.heroContainer}>
-          <span className={styles.eyebrowPill}>
-            <span className={styles.eyebrowDot} aria-hidden="true" />
-            Instagram Comment-to-DM Automation
-          </span>
-
           <div className={styles.heroStage}>
             <StickerRocket className={styles.stickerHeroRocket} />
             <StickerCommentBubble className={styles.stickerHeroComment} />
@@ -56,12 +53,12 @@ export default function HomePage() {
             <StickerDmCard className={styles.stickerHeroDm} />
 
             <h1 className="sr-only">REACHWAVE</h1>
-            <div className="relative z-[2] mx-auto h-[126px] w-full max-w-[1040px] sm:h-[180px] lg:h-[230px]">
+            <div className="relative z-[2] mx-auto h-[168px] w-full max-w-[1280px] scale-y-[1.26] sm:h-[230px] sm:scale-y-[1.3] lg:h-[285px] lg:scale-y-[1.34]">
               <TechText
                 text="REACHWAVE"
                 fontWeight={800}
-                fontSize={185}
-                letterSpacing={-0.015}
+                fontSize={250}
+                letterSpacing={-0.02}
                 color="#000000"
                 accentColor="#175fd9"
                 align="center"
@@ -143,7 +140,6 @@ export default function HomePage() {
           <div className={styles.container}>
             <div className={styles.introGrid}>
               <div>
-                <span className={styles.eyebrowPill}>Meet Reachwave</span>
                 <h2 className={`${styles.displayText} ${styles.introTitle}`}>
                   YOUR IG INBOX,
                   <br />
@@ -174,86 +170,63 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. How It Works */}
+      {/* 4. Interactive 3D How It Works Showcase */}
       <section id="how-it-works" className={styles.sheetBackdropWhite}>
-        <div className={`${styles.bandSheet} ${styles.bandGray}`}>
-          <ReachwaveBandWave variant="how" className="top-3 sm:top-6" />
-          <div className={styles.container}>
-            <div className={styles.howHeader}>
-              <StickerCheck className={styles.howStickerLeft} />
-              <h2 className={`${styles.displayText} ${styles.howTitle}`}>
-                COMMENT &rarr;
+        <div className={`${styles.bandSheet} ${styles.bandSky}`}>
+          <ReachwaveBandWave variant="cta" className="top-[14%] opacity-85 sm:top-[18%]" />
+          <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:py-24">
+            <div className="flex flex-col items-start text-left">
+              <h2 className={`${styles.displayText} text-[clamp(52px,8vw,112px)] leading-[0.82]`}>
+                FROM COMMENT
                 <br />
-                MATCH &rarr; DM.
+                TO CONVERSATION.
               </h2>
+
+              <p className="mt-5 max-w-[460px] text-[17px] font-medium leading-[1.45] tracking-[-0.01em] text-black/85 sm:text-[19px]">
+                Reachwave watches your Instagram comments in real time, matches
+                your keywords, and delivers private DMs automatically.
+              </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Suspense
+                  fallback={
+                    <Link
+                      href="/sign-up"
+                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                    >
+                      <CubeFlipLabel label="Get Started" />
+                    </Link>
+                  }
+                >
+                  <Show when="signed-out">
+                    <Link
+                      href="/sign-up"
+                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                    >
+                      <CubeFlipLabel label="Get Started" />
+                    </Link>
+                  </Show>
+                  <Show when="signed-in">
+                    <Link
+                      href="/dashboard"
+                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                    >
+                      <CubeFlipLabel label="Get Started" />
+                    </Link>
+                  </Show>
+                </Suspense>
+              </div>
             </div>
 
-            <div className={styles.stepsGrid}>
-              <article className={`${styles.stepCard} ${styles.stepCardOne}`}>
-                <div className={styles.stepTop}>
-                  <span className={`${styles.stepNumPill} ${styles.chipSunburst}`}>
-                    Step 01
-                  </span>
-                  <StickerCommentBubble />
-                </div>
-                <div>
-                  <h3 className={styles.stepHeading}>Comment</h3>
-                  <p className={styles.stepDesc}>
-                    A follower drops a comment on your Instagram Post or Reel. Meta
-                    sends the real-time webhook straight to Reachwave.
-                  </p>
-                </div>
-                <div className={styles.stepExample}>
-                  &ldquo;What&rsquo;s the price for this?&rdquo;
-                </div>
-              </article>
-
-              <article className={`${styles.stepCard} ${styles.stepCardTwo}`}>
-                <div className={styles.stepTop}>
-                  <span className={`${styles.stepNumPill} ${styles.chipMint}`}>
-                    Step 02
-                  </span>
-                  <StickerKeywordTag />
-                </div>
-                <div>
-                  <h3 className={styles.stepHeading}>Keyword Match</h3>
-                  <p className={styles.stepDesc}>
-                    Our deterministic rule engine checks your exact words, excluded
-                    phrases, post targets, and user cooldowns in milliseconds.
-                  </p>
-                </div>
-                <div className={styles.stepExample}>
-                  Rule &ldquo;Pricing&rdquo; &bull; Match: CONTAINS_WORD
-                </div>
-              </article>
-
-              <article className={`${styles.stepCard} ${styles.stepCardThree}`}>
-                <div className={styles.stepTop}>
-                  <span className={`${styles.stepNumPill} ${styles.chipLavender}`}>
-                    Step 03
-                  </span>
-                  <StickerDmCard />
-                </div>
-                <div>
-                  <h3 className={styles.stepHeading}>Automated DM</h3>
-                  <p className={styles.stepDesc}>
-                    Reachwave acquires an atomic reply lock and dispatches your
-                    custom private DM directly into the commenter&rsquo;s inbox.
-                  </p>
-                </div>
-                <div className={styles.stepExample}>
-                  Private Reply Sent &bull; Zero Duplicates
-                </div>
-              </article>
-            </div>
+            <HowItWorksShowcase />
           </div>
         </div>
       </section>
 
       {/* 5. Features */}
-      <section id="features" className={styles.sheetBackdropGray}>
+      <section id="features" className={styles.sheetBackdropSky}>
         <div className={`${styles.bandSheet} ${styles.bandWhite}`}>
-          <ReachwaveBandWave variant="features" className="top-[24%] sm:top-[26%]" />
+          <ReachwaveBandWave variant="features" className="top-[54%] opacity-85 sm:top-[50%]" />
           <div className={styles.container}>
             <div className={styles.featuresHeader}>
               <h2 className={`${styles.displayText} ${styles.featuresTitle}`}>
@@ -261,80 +234,18 @@ export default function HomePage() {
                 <br />
                 REAL CREATORS.
               </h2>
-              <p className={styles.featuresLead}>
-                Everything you need to turn engagement into conversions without
-                feeling like a spam bot.
-              </p>
             </div>
 
-            <div className={styles.featuresGrid}>
-              <article className={`${styles.featureCard} ${styles.featureLavender}`}>
-                <div>
-                  <div className={styles.featureStickerRow}>
-                    <span className={styles.featureChip}>EXACT</span>
-                    <span className={styles.featureChip}>CONTAINS WORD</span>
-                    <span className={styles.featureChip}>EXCLUDE LIST</span>
-                  </div>
-                </div>
-                <div>
-                  <h3 className={styles.featureHeading}>Keyword Matching</h3>
-                  <p className={styles.featureDesc}>
-                    Trigger on exact phrases, whole words, substrings, or every
-                    comment. Add exclude keywords so unwanted words never fire a DM.
-                  </p>
-                </div>
-              </article>
-
-              <article className={`${styles.featureCard} ${styles.featureSky}`}>
-                <div>
-                  <div className={styles.featureStickerRow}>
-                    <span className={styles.featureChip}>1 DM / COMMENT</span>
-                    <span className={styles.featureChip}>COOLDOWNS</span>
-                    <span className={styles.featureChip}>INSTANT</span>
-                  </div>
-                </div>
-                <div>
-                  <h3 className={styles.featureHeading}>Automated DMs</h3>
-                  <p className={styles.featureDesc}>
-                    Deliver rich link messages via Meta&rsquo;s official private reply
-                    endpoint. Per-user cooldowns and atomic locks prevent double DMs.
-                  </p>
-                </div>
-              </article>
-
-              <article className={`${styles.featureCard} ${styles.featureWhite}`}>
-                <div>
-                  <div className={styles.featureStickerRow}>
-                    <span className={`${styles.featureChip} ${styles.chipSunburst}`}>
-                      ALL POSTS
-                    </span>
-                    <span className={`${styles.featureChip} ${styles.chipMint}`}>
-                      SPECIFIC REELS
-                    </span>
-                    <span className={styles.featureChip}>PRIORITY</span>
-                  </div>
-                </div>
-                <div>
-                  <h3 className={styles.featureHeading}>Post Targeting</h3>
-                  <p className={styles.featureDesc}>
-                    Run global rules across your entire profile or pin tailored DM
-                    flows to specific viral Reels and launch posts with priority
-                    scoring.
-                  </p>
-                </div>
-              </article>
-            </div>
+            <ReachwaveFeaturesBento />
           </div>
         </div>
       </section>
 
-      {/* 6. Final CTA + Footer */}
+      {/* 6. CTA */}
       <section className={styles.sheetBackdropWhite}>
         <div className={`${styles.bandSheet} ${styles.bandSky}`}>
-          <ReachwaveBandWave variant="cta" className="top-[6%] sm:top-[10%]" />
+          <ReachwaveBandWave variant="how" className="top-[6%] sm:top-[10%]" />
           <div className={styles.ctaContainer}>
-            <span className={styles.eyebrowPill}>Ready in 60 seconds</span>
-
             <div className={styles.ctaStage}>
               <StickerRocket className={styles.ctaStickerLeft} />
               <StickerCheck className={styles.ctaStickerRight} />
@@ -386,6 +297,37 @@ export default function HomePage() {
               </Suspense>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* 7. FAQ + Footer */}
+      <section id="faq" className={styles.sheetBackdropSky}>
+        <div className={`${styles.bandSheet} ${styles.bandGray}`}>
+          <ReachwaveBandWave variant="intro" className="top-4 opacity-90 sm:top-8" />
+          <div className={styles.container}>
+            <div className="relative z-[3] grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">
+              <div className="flex flex-col items-start text-left">
+                <h2
+                  className={`${styles.displayText} text-[clamp(52px,8vw,108px)] leading-[0.82]`}
+                >
+                  GOT QUESTIONS?
+                  <br />
+                  WE&rsquo;VE GOT ANSWERS.
+                </h2>
+
+                <p className="mt-5 max-w-[420px] text-[16px] font-medium leading-[1.48] tracking-[-0.01em] text-black/85 sm:text-[18px]">
+                  Everything creators ask before connecting their Instagram
+                  account and automating comment replies.
+                </p>
+
+                <div className="mt-6 hidden -rotate-6 lg:block">
+                  <StickerCommentBubble />
+                </div>
+              </div>
+
+              <ReachwaveFaq />
+            </div>
+          </div>
 
           <footer className={styles.footer}>
             <div className={styles.footerInner}>
@@ -393,51 +335,6 @@ export default function HomePage() {
                 <ReachwaveLogoMark size={32} />
                 <span className={styles.brandPill}>REACHWAVE</span>
               </Link>
-
-              <div className={styles.footerLinks}>
-                <a
-                  href="#product"
-                  className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-                >
-                  <CubeFlipLabel label="Product" />
-                </a>
-                <a
-                  href="#how-it-works"
-                  className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-                >
-                  <CubeFlipLabel label="How it works" />
-                </a>
-                <a
-                  href="#features"
-                  className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-                >
-                  <CubeFlipLabel label="Features" />
-                </a>
-                <Suspense>
-                  <Show when="signed-out">
-                    <Link
-                      href="/sign-in"
-                      className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Login" />
-                    </Link>
-                    <Link
-                      href="/sign-up"
-                      className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Get Started" />
-                    </Link>
-                  </Show>
-                  <Show when="signed-in">
-                    <Link
-                      href="/dashboard"
-                      className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Dashboard" />
-                    </Link>
-                  </Show>
-                </Suspense>
-              </div>
 
               <p className={styles.footerMeta}>
                 &copy; {new Date().getFullYear()} Reachwave. Built for Instagram creators.
