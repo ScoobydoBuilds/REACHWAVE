@@ -23,13 +23,32 @@
 }
 
 .marqueeTrack {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  animation: reachwave-marquee 26s linear infinite;
+  width: max-content;
+  will-change: transform;
+  animation: reachwave-marquee 32s linear infinite;
 }
 
-.marqueeStrip:hover .marqueeTrack {
-  animation-play-state: paused;
+.marqueeGroup {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+@keyframes reachwave-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marqueeTrack {
+    animation: none;
+  }
 }
 
 .marqueeItem {

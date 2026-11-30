@@ -27,11 +27,12 @@ import {
 import styles from "./page.module.css";
 
 const MARQUEE_PHRASES = [
-  "AUTO-REPLY TO EVERY INSTAGRAM COMMENT",
-  "COMMENT → KEYWORD MATCH → INSTANT DM",
-  "NO FACEBOOK PAGE REQUIRED",
-  "OFFICIAL META WEBHOOK DELIVERY",
-  "BUILT FOR CREATORS & BRANDS",
+  "TURN COMMENTS INTO CONVERSATIONS",
+  "YOUR INSTAGRAM, ON AUTOPILOT",
+  "NEVER MISS A POTENTIAL CUSTOMER",
+  "SPEND LESS TIME REPLYING",
+  "FOCUS ON CREATING, NOT REPLYING",
+  "EVERY COMMENT IS AN OPPORTUNITY",
 ];
 
 function InstagramIcon() {
@@ -100,10 +101,14 @@ export default function HomePage() {
       {/* Top Scrolling Marquee */}
       <div className={styles.marqueeStrip} aria-label="Highlights">
         <div className={styles.marqueeTrack}>
-          {[...MARQUEE_PHRASES, ...MARQUEE_PHRASES].map((phrase, idx) => (
-            <span key={idx} className={styles.marqueeItem}>
-              {phrase} &bull;
-            </span>
+          {[0, 1].map((copy) => (
+            <div key={copy} className={styles.marqueeGroup} aria-hidden={copy === 1}>
+              {MARQUEE_PHRASES.map((phrase, idx) => (
+                <span key={`${copy}-${idx}`} className={styles.marqueeItem}>
+                  {phrase} &bull;
+                </span>
+              ))}
+            </div>
           ))}
         </div>
       </div>
@@ -213,12 +218,6 @@ export default function HomePage() {
                 </Link>
               </Show>
             </Suspense>
-            <a
-              href="#how-it-works"
-              className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
-            >
-              <CubeFlipLabel label="See How It Works" />
-            </a>
           </div>
         </ScrollHeroStage>
       </section>
