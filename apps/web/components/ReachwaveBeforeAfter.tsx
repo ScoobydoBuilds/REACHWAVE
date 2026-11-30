@@ -93,9 +93,16 @@ function CountUp({
 
 export function ReachwaveBeforeAfter() {
   const [view, setView] = useState<CompareView>("both");
+  const [fallbackActive, setFallbackActive] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
-  const inView = useInView(stageRef, { once: true, amount: 0.22 });
+  const inView = useInView(stageRef, { once: true, amount: "some" });
+  const active = inView || fallbackActive;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFallbackActive(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const showBefore = view === "both" || view === "before";
   const showAfter = view === "both" || view === "after";
@@ -110,16 +117,16 @@ export function ReachwaveBeforeAfter() {
           aria-label="Compare before and after Reachwave"
         >
           {VIEW_TABS.map((tab) => {
-            const active = view === tab.id;
+            const tabActive = view === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={active}
+                aria-selected={tabActive}
                 onClick={() => setView(tab.id)}
                 className={`cursor-pointer rounded-full px-4 py-1.5 text-[12px] font-bold tracking-[0.035em] uppercase transition-colors ${
-                  active ? "bg-black text-white" : "text-black hover:bg-[#dceeff]"
+                  tabActive ? "bg-black text-white" : "text-black hover:bg-[#dceeff]"
                 }`}
               >
                 {tab.label}
@@ -143,9 +150,9 @@ export function ReachwaveBeforeAfter() {
         {/* Center Transformation Arrow Badge (desktop side-by-side) */}
         {view === "both" && (
           <motion.div
-            initial={reducedMotion ? false : { scale: 0.7, opacity: 0 }}
-            animate={inView || reducedMotion ? { scale: 1, opacity: 1 } : undefined}
-            transition={{ duration: 0.45, delay: 0.25, ease: EASE_OUT_EXPO }}
+            initial={reducedMotion ? false : { scale: 0.85 }}
+            animate={active || reducedMotion ? { scale: 1 } : undefined}
+            transition={{ duration: 0.45, delay: 0.15, ease: EASE_OUT_EXPO }}
             className="pointer-events-none absolute top-1/2 left-1/2 z-10 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-black bg-[#ffd731] text-black shadow-[0_5px_0_#000] lg:flex"
             aria-hidden="true"
           >
@@ -155,12 +162,7 @@ export function ReachwaveBeforeAfter() {
 
         {/* BEFORE: Physical Manual Inbox Card */}
         {showBefore && (
-          <motion.article
-            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
-            animate={inView || reducedMotion ? { opacity: 1, y: 0 } : undefined}
-            transition={{ duration: 0.52, ease: EASE_OUT_EXPO }}
-            className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#f7f7f9] p-6 text-black shadow-[8px_10px_0_#d4d7de] transition-transform duration-200 hover:-translate-y-1 sm:p-8"
-          >
+          <article className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#f7f7f9] p-6 text-black shadow-[8px_10px_0_#d4d7de] transition-transform duration-200 hover:-translate-y-1 sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#fb4903] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] text-white uppercase">
@@ -175,17 +177,14 @@ export function ReachwaveBeforeAfter() {
               <p
                 className={`${styles.displayText} mt-5 text-[48px] leading-[0.84] sm:text-[58px]`}
               >
-                <CountUp target={47} active={inView} duration={0.95} /> UNREAD
+                <CountUp target={47} active={active} duration={0.95} /> UNREAD
               </p>
             </div>
 
             <div className="flex flex-col gap-3">
-              {BEFORE_ITEMS.map((item, idx) => (
-                <motion.div
+              {BEFORE_ITEMS.map((item) => (
+                <div
                   key={item.handle}
-                  initial={reducedMotion ? false : { opacity: 0, x: -10 }}
-                  animate={inView || reducedMotion ? { opacity: 1, x: 0 } : undefined}
-                  transition={{ duration: 0.4, delay: 0.12 + idx * 0.09, ease: EASE_OUT_EXPO }}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-black bg-white px-4 py-3 shadow-[0_3px_0_rgba(0,0,0,0.08)]"
                 >
                   <div className="flex items-center gap-3">
@@ -210,7 +209,7 @@ export function ReachwaveBeforeAfter() {
                     {item.urgent && <AlertCircle className="h-3 w-3" aria-hidden="true" />}
                     {item.status}
                   </span>
-                </motion.div>
+                </div>
               ))}
             </div>
 
@@ -218,29 +217,24 @@ export function ReachwaveBeforeAfter() {
               <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.04em] uppercase">
                 <span className="text-black/65">Response Rate</span>
                 <span className="text-[#c43200]">
-                  <CountUp target={18} active={inView} duration={0.9} />%
+                  <CountUp target={18} active={active} duration={0.9} />%
                 </span>
               </div>
               <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-black/10 bg-black/10">
                 <motion.div
                   initial={reducedMotion ? { width: "18%" } : { width: "0%" }}
-                  animate={inView || reducedMotion ? { width: "18%" } : undefined}
+                  animate={active || reducedMotion ? { width: "18%" } : undefined}
                   transition={{ duration: 0.9, delay: 0.15, ease: EASE_OUT_EXPO }}
                   className="h-full rounded-full bg-[#fb4903]"
                 />
               </div>
             </div>
-          </motion.article>
+          </article>
         )}
 
         {/* AFTER: Physical Reachwave Autopilot Card */}
         {showAfter && (
-          <motion.article
-            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
-            animate={inView || reducedMotion ? { opacity: 1, y: 0 } : undefined}
-            transition={{ duration: 0.56, delay: 0.08, ease: EASE_OUT_EXPO }}
-            className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#0a0f1c] p-6 text-white shadow-[8px_10px_0_#4da2ff] transition-transform duration-200 hover:-translate-y-1 sm:p-8"
-          >
+          <article className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#0a0f1c] p-6 text-white shadow-[8px_10px_0_#4da2ff] transition-transform duration-200 hover:-translate-y-1 sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#55db9c] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] text-black uppercase">
@@ -255,17 +249,14 @@ export function ReachwaveBeforeAfter() {
               <p
                 className={`${styles.displayText} mt-5 text-[48px] leading-[0.84] text-white! sm:text-[58px]`}
               >
-                <CountUp target={47} active={inView} duration={1.15} /> / 47 SENT
+                <CountUp target={47} active={active} duration={1.15} /> / 47 SENT
               </p>
             </div>
 
             <div className="flex flex-col gap-3">
-              {AFTER_ITEMS.map((item, idx) => (
-                <motion.div
+              {AFTER_ITEMS.map((item) => (
+                <div
                   key={item.handle}
-                  initial={reducedMotion ? false : { opacity: 0, x: 10 }}
-                  animate={inView || reducedMotion ? { opacity: 1, x: 0 } : undefined}
-                  transition={{ duration: 0.42, delay: 0.18 + idx * 0.1, ease: EASE_OUT_EXPO }}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#131b2e] px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.28)]"
                 >
                   <div className="flex items-center gap-3">
@@ -284,7 +275,7 @@ export function ReachwaveBeforeAfter() {
                     <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
                     DM • {item.latency}
                   </span>
-                </motion.div>
+                </div>
               ))}
             </div>
 
@@ -292,19 +283,19 @@ export function ReachwaveBeforeAfter() {
               <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.04em] uppercase">
                 <span className="text-white/75">Response Rate</span>
                 <span className="text-[#55db9c]">
-                  <CountUp target={100} active={inView} duration={1.2} />%
+                  <CountUp target={100} active={active} duration={1.2} />%
                 </span>
               </div>
               <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/15">
                 <motion.div
                   initial={reducedMotion ? { width: "100%" } : { width: "0%" }}
-                  animate={inView || reducedMotion ? { width: "100%" } : undefined}
+                  animate={active || reducedMotion ? { width: "100%" } : undefined}
                   transition={{ duration: 1.2, delay: 0.2, ease: EASE_OUT_EXPO }}
                   className="h-full rounded-full bg-[#55db9c]"
                 />
               </div>
             </div>
-          </motion.article>
+          </article>
         )}
       </div>
     </div>

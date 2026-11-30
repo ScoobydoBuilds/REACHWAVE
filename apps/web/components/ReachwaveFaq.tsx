@@ -71,10 +71,10 @@ export function ReachwaveFaq() {
         return (
           <motion.div
             key={item.id}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-            whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.1 }}
-            transition={{ duration: 0.42, delay: idx * 0.045, ease: [0.22, 1, 0.36, 1] }}
+            initial={prefersReducedMotion ? false : { y: 12 }}
+            whileInView={prefersReducedMotion ? undefined : { y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.36, delay: idx * 0.035, ease: [0.22, 1, 0.36, 1] }}
             className={`overflow-hidden rounded-[22px] border border-black transition-colors duration-200 ${
               isOpen ? "bg-[#dceeff]" : "bg-white hover:bg-[#f5f9ff]"
             }`}

@@ -18,19 +18,18 @@ const PARALLAX_SPRING = {
   restDelta: 0.001,
 } as const;
 
-const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
-
 /**
- * Enables weighted wheel inertia via Lenis across the homepage while
- * leaving reduced-motion users and native touch scrolling untouched.
+ * Enables weighted wheel inertia via Lenis on fine-pointer desktop viewports
+ * while leaving native mobile touch scrolling and reduced-motion users untouched.
  */
 export function ReachwaveSmoothScroll() {
   useEffect(() => {
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let lenis: Lenis | null = null;
 
     const sync = () => {
-      if (motionQuery.matches) {
+      if (!pointerQuery.matches || motionQuery.matches) {
         lenis?.destroy();
         lenis = null;
         return;
@@ -46,9 +45,11 @@ export function ReachwaveSmoothScroll() {
     };
 
     sync();
+    pointerQuery.addEventListener("change", sync);
     motionQuery.addEventListener("change", sync);
 
     return () => {
+      pointerQuery.removeEventListener("change", sync);
       motionQuery.removeEventListener("change", sync);
       lenis?.destroy();
     };
@@ -101,22 +102,28 @@ interface ScrollRevealProps {
 }
 
 /**
- * Clean upward card & headline reveal on viewport entry (fires once).
+ * Scroll-linked vertical lift and micro-scale reveal without hiding elements at opacity 0
+ * so tall mobile sections never remain blank if viewport thresholds lag.
  */
 export function ScrollReveal({
   children,
-  delay = 0,
-  y = 26,
+  y: travelY = 22,
   className = "",
 }: ScrollRevealProps) {
+  const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "start 0.72"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, PARALLAX_SPRING);
+  const y = useTransform(smoothProgress, [0, 1], [travelY, 0]);
+  const scale = useTransform(smoothProgress, [0, 1], [0.985, 1]);
 
   return (
     <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y, scale: 0.985 }}
-      whileInView={reducedMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.56, delay, ease: EASE_OUT_EXPO }}
+      ref={ref}
+      style={reducedMotion ? undefined : { y, scale }}
       className={className}
     >
       {children}
@@ -166,8 +173,8 @@ export function ScrollSheet({ children, className = "" }: ScrollMotionBoxProps) 
     offset: ["start end", "start 0.35"],
   });
   const smoothProgress = useSpring(scrollYProgress, PARALLAX_SPRING);
-  const y = useTransform(smoothProgress, [0, 1], [22, 0]);
-  const scale = useTransform(smoothProgress, [0, 1], [0.982, 1]);
+  const y = useTransform(smoothProgress, [0, 1], [16, 0]);
+  const scale = useTransform(smoothProgress, [0, 1], [0.988, 1]);
 
   return (
     <motion.div

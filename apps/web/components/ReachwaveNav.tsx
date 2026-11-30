@@ -14,8 +14,9 @@ export function ReachwaveNav() {
     <nav className={styles.navWrapper} aria-label="Primary Navigation">
       <div className={styles.navBar}>
         {/* Left: Reachwave Logo */}
-        <Link href="/" className={styles.brandGroup} aria-label="Reachwave home">
+        <Link href="/" className={styles.brandGroup}>
           <ReachwaveLogoMark size={38} />
+          <span className={styles.brandPill}>REACHWAVE</span>
         </Link>
 
         {/* Center: Pill Navigation Links */}

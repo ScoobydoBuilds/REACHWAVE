@@ -93,6 +93,18 @@ function ConnectInstagramLink({ href }: { href: string }) {
   );
 }
 
+function StartForFreeLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-8 py-4 text-[15px]!`}
+    >
+      <CubeFlipLabel label="Start for Free" />
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Link>
+  );
+}
+
 export default function HomePage() {
   return (
     <div className={styles.pageRoot}>
@@ -430,14 +442,58 @@ export default function HomePage() {
 
           <footer className={styles.footer}>
             <div className={styles.footerInner}>
-              <Link href="/" className={styles.brandGroup}>
-                <ReachwaveLogoMark size={32} />
-                <span className={styles.brandPill}>REACHWAVE</span>
-              </Link>
+              <ScrollReveal className="flex flex-col items-center py-16 text-center sm:py-24">
+                <h2
+                  className={`${styles.displayText} text-[clamp(44px,7.2vw,96px)] leading-[0.84]`}
+                >
+                  LET REACHWAVE HANDLE IT.
+                </h2>
+                <p className="mt-4 text-[16px] font-medium tracking-[-0.01em] text-black/65 sm:text-[18px]">
+                  Free to start &middot; Ready in 60 seconds.
+                </p>
 
-              <p className={styles.footerMeta}>
-                &copy; {new Date().getFullYear()} Reachwave. Built for Instagram creators.
-              </p>
+                <div className="mt-8">
+                  <Suspense fallback={<StartForFreeLink href="/sign-up" />}>
+                    <Show when="signed-out">
+                      <StartForFreeLink href="/sign-up" />
+                    </Show>
+                    <Show when="signed-in">
+                      <StartForFreeLink href="/dashboard" />
+                    </Show>
+                  </Suspense>
+                </div>
+              </ScrollReveal>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
+                <nav
+                  className="flex flex-wrap items-center gap-6 text-[13px] font-semibold text-black/60"
+                  aria-label="Footer Navigation"
+                >
+                  <a href="#product" className="transition-colors hover:text-black">
+                    Product
+                  </a>
+                  <a href="#how-it-works" className="transition-colors hover:text-black">
+                    How it works
+                  </a>
+                  <a href="#features" className="transition-colors hover:text-black">
+                    Features
+                  </a>
+                  <a href="#faq" className="transition-colors hover:text-black">
+                    FAQ
+                  </a>
+                </nav>
+
+                <Link href="/" className={styles.brandGroup}>
+                  <ReachwaveLogoMark size={32} />
+                  <span className={styles.brandPill}>REACHWAVE</span>
+                </Link>
+              </div>
+
+              <div className="border-t border-black/15 pt-6">
+                <p className="text-[13px] font-medium text-black/55">
+                  &copy; {new Date().getFullYear()} Reachwave. Built for Instagram creators.
+                </p>
+              </div>
             </div>
           </footer>
         </ScrollSheet>
