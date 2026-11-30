@@ -1,0 +1,8 @@
+[WARN] Issue while reading "C:\Users\Yash Motwani\.npmrc". EPERM: operation not permitted, open 'C:\Users\Yash Motwani\.npmrc'
+◇ injected env (17) from .env
+◇ injected env (0) from .env
+Looply API server running on port 5000
+Attention: Clerk collects telemetry data from its SDKs when connected to development instances.
+The data collected is used to inform Clerk's product roadmap.
+To learn more, including how to opt-out from the telemetry program, visit: https://clerk.com/docs/telemetry.
+

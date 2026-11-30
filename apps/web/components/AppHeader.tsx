@@ -12,8 +12,8 @@ import { Suspense } from "react";
 export function AppHeader() {
   const pathname = usePathname();
 
-  // Homepage renders its own Reachwave Slush-style navigation
-  if (pathname === "/") {
+  // Homepage and Reachwave Dashboard render their own custom navigation shells
+  if (pathname === "/" || pathname.startsWith("/dashboard")) {
     return null;
   }
 

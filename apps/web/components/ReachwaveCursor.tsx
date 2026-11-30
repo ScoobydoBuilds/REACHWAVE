@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const BlobCursor = dynamic(() => import("./BlobCursor"), {
@@ -10,14 +11,22 @@ const BlobCursor = dynamic(() => import("./BlobCursor"), {
 const CURSOR_ACTIVE_CLASS = "rw-custom-cursor";
 
 /**
- * Mounts the ReactBits Three.js BlobCursor across the site on fine-pointer
- * desktop devices when motion is not reduced, replacing the native pointer
- * strictly inside this website while skipping touchscreens.
+ * Mounts the ReactBits Three.js BlobCursor across public pages on fine-pointer
+ * desktop devices when motion is not reduced, and restores the native browser
+ * cursor inside `/dashboard` routes.
  */
 export function ReachwaveCursor() {
+  const pathname = usePathname();
+  const isDashboard = pathname?.startsWith("/dashboard") ?? false;
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
+    if (isDashboard) {
+      setEnabled(false);
+      document.documentElement.classList.remove(CURSOR_ACTIVE_CLASS);
+      return;
+    }
+
     const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -36,9 +45,9 @@ export function ReachwaveCursor() {
       motionQuery.removeEventListener("change", sync);
       document.documentElement.classList.remove(CURSOR_ACTIVE_CLASS);
     };
-  }, []);
+  }, [isDashboard]);
 
-  if (!enabled) return null;
+  if (isDashboard || !enabled) return null;
 
   return (
     <div

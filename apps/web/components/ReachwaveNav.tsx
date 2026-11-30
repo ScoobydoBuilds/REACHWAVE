@@ -52,6 +52,12 @@ export function ReachwaveNav() {
           <Suspense>
             <Show when="signed-out">
               <Link
+                href="/sign-in?redirect_url=%2Fdashboard"
+                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
+              >
+                <CubeFlipLabel label="Dashboard" />
+              </Link>
+              <Link
                 href="/sign-in"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
               >
@@ -113,11 +119,27 @@ export function ReachwaveNav() {
           <Suspense>
             <Show when="signed-out">
               <Link
+                href="/sign-in?redirect_url=%2Fdashboard"
+                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <CubeFlipLabel label="Dashboard" />
+              </Link>
+              <Link
                 href="/sign-in"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >
                 <CubeFlipLabel label="Login" />
+              </Link>
+            </Show>
+            <Show when="signed-in">
+              <Link
+                href="/dashboard"
+                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <CubeFlipLabel label="Dashboard" />
               </Link>
             </Show>
           </Suspense>

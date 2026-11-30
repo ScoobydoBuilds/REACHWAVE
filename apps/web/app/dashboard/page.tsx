@@ -1,315 +1,384 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
-import { useSearchParams } from "next/navigation";
-import { CUBE_TRIGGER_CLASS, CubeFlipLabel } from "../../components/CubeFlipLabel";
-import { useApiClient, type InstagramAccount, ApiError } from "../../lib/api";
+import {
+  Activity,
+  ArrowRight,
+  CheckCircle2,
+  MessageSquare,
+  Plus,
+  Send,
+  Workflow,
+  Zap,
+} from "lucide-react";
+import { useMemo } from "react";
+import { InstagramMark } from "../../components/ReachwaveVisuals";
+import { useDashboardData } from "../../components/dashboard/DashboardDataContext";
 
-function DashboardContent() {
-  const { user, isLoaded: isUserLoaded } = useUser();
-  const { getConnectedAccounts, getConnectUrl, disconnectAccount } = useApiClient();
-  const searchParams = useSearchParams();
+export default function DashboardOverviewPage() {
+  const { user } = useUser();
+  const {
+    accounts,
+    automations,
+    isLoading,
+    connectInstagram,
+    isConnectingInstagram,
+    retryWebhookSetup,
+    openCreateModal,
+    openEditModal,
+  } = useDashboardData();
 
-  const [accounts, setAccounts] = useState<InstagramAccount[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const activeCount = useMemo(
+    () => automations.filter((rule) => rule.isActive).length,
+    [automations],
+  );
 
-  const loadAccounts = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await getConnectedAccounts();
-      setAccounts(data);
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "Failed to load connected accounts";
-      setError(message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [getConnectedAccounts]);
-
-  useEffect(() => {
-    if (searchParams.get("connected") === "true") {
-      setSuccessMessage("Instagram account connected successfully!");
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (isUserLoaded && user) {
-      loadAccounts();
-    }
-  }, [isUserLoaded, user, loadAccounts]);
-
-  const handleConnect = async () => {
-    try {
-      setIsConnecting(true);
-      setError(null);
-      const authUrl = await getConnectUrl();
-      if (authUrl) {
-        window.location.href = authUrl;
-      }
-    } catch (err) {
-      setIsConnecting(false);
-      const message = err instanceof ApiError ? err.message : "Failed to initiate Instagram connection";
-      setError(message);
-    }
-  };
-
-  const handleDisconnect = async (accountId: string) => {
-    if (!confirm("Are you sure you want to disconnect this Instagram account?")) {
-      return;
-    }
-
-    try {
-      setDisconnectingId(accountId);
-      setError(null);
-      await disconnectAccount(accountId);
-      await loadAccounts();
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "Failed to disconnect account";
-      setError(message);
-    } finally {
-      setDisconnectingId(null);
-    }
-  };
-
-  if (!isUserLoaded) {
-    return <div style={{ padding: "2rem" }}>Loading user session...</div>;
-  }
+  const primaryAccount = accounts[0] ?? null;
+  const recentRules = automations.slice(0, 4);
+  const firstName =
+    user?.firstName ||
+    user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
+    "Creator";
 
   return (
-    <div style={{ maxWidth: "800px", margin: "0 auto", padding: "2rem 1rem", fontFamily: "inherit" }}>
-      <header style={{ marginBottom: "2rem", borderBottom: "1px solid #e5e7eb", paddingBottom: "1rem" }}>
-        <h1 style={{ fontSize: "1.75rem", fontWeight: 700, margin: 0 }}>Dashboard</h1>
-        <p style={{ color: "#6b7280", marginTop: "0.25rem" }}>
-          Welcome back, {user?.firstName || user?.emailAddresses[0]?.emailAddress || "User"}
-        </p>
-      </header>
+    <div className="space-y-6">
+      {/* Welcome Banner */}
+      <section className="flex flex-col justify-between gap-4 rounded-[26px] border border-black/15 bg-gradient-to-br from-[#dceeff] via-[#eef6ff] to-white p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 py-1 text-[11px] font-bold tracking-wide text-black/75 uppercase">
+            <Zap className="h-3 w-3 text-[#175fd9]" aria-hidden="true" />
+            Creator Workspace
+          </span>
+          <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-black sm:text-3xl">
+            Welcome back, {firstName}
+          </h2>
+          <p className="mt-1 max-w-[540px] text-sm font-medium text-black/65">
+            {accounts.length === 0
+              ? "Connect your Instagram Professional account to turn comments into automated DMs."
+              : `${activeCount} of ${automations.length} automation rules currently active across ${accounts.length} Instagram ${accounts.length === 1 ? "account" : "accounts"}.`}
+          </p>
+        </div>
 
-      {successMessage && (
-        <div
-          style={{
-            backgroundColor: "#ecfdf5",
-            border: "1px solid #10b981",
-            color: "#065f46",
-            padding: "0.75rem 1rem",
-            borderRadius: "0.375rem",
-            marginBottom: "1.5rem",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span>{successMessage}</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {accounts.length === 0 && (
+            <button
+              type="button"
+              onClick={connectInstagram}
+              disabled={isConnectingInstagram}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-black/15 bg-white px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#dceeff] disabled:opacity-60"
+            >
+              <InstagramMark className="h-4 w-4" />
+              {isConnectingInstagram ? "Connecting..." : "Connect Instagram"}
+            </button>
+          )}
           <button
-            onClick={() => setSuccessMessage(null)}
-            className={CUBE_TRIGGER_CLASS}
-            style={{ background: "none", border: "none", color: "#065f46", cursor: "pointer", fontWeight: 700 }}
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black/85"
           >
-            <CubeFlipLabel label="✕" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create Automation
           </button>
         </div>
-      )}
+      </section>
 
-      {error && (
-        <div
-          style={{
-            backgroundColor: "#fef2f2",
-            border: "1px solid #ef4444",
-            color: "#991b1b",
-            padding: "0.75rem 1rem",
-            borderRadius: "0.375rem",
-            marginBottom: "1.5rem",
-          }}
-        >
-          <strong>Error:</strong> {error}
-          <div style={{ marginTop: "0.5rem" }}>
-            <button
-              onClick={loadAccounts}
-              className={CUBE_TRIGGER_CLASS}
-              style={{
-                backgroundColor: "#ef4444",
-                color: "white",
-                border: "none",
-                padding: "0.25rem 0.5rem",
-                borderRadius: "0.25rem",
-                cursor: "pointer",
-                fontSize: "0.875rem",
-              }}
-            >
-              <CubeFlipLabel label="Retry" />
-            </button>
+      {/* KPI Metrics Grid */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold tracking-wide text-black/55 uppercase">
+              Total Automations
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#dceeff] text-[#175fd9]">
+              <Workflow className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-        </div>
-      )}
-
-      <section
-        style={{
-          backgroundColor: "#ffffff",
-          border: "1px solid #e5e7eb",
-          borderRadius: "0.5rem",
-          padding: "1.5rem",
-          boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-          <div>
-            <h2 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>Instagram Connection</h2>
-            <p style={{ color: "#6b7280", fontSize: "0.875rem", margin: "0.25rem 0 0 0" }}>
-              Connect your Instagram Professional (Business or Creator) account for comment automation.
-            </p>
-          </div>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black">
+            {isLoading ? "…" : automations.length}
+          </p>
+          <p className="mt-1 text-xs font-medium text-black/55">
+            {automations.length === 0 ? "No rules created yet" : "Configured reply flows"}
+          </p>
         </div>
 
-        {isLoading ? (
-          <div style={{ padding: "2rem 0", textAlign: "center", color: "#6b7280" }}>
-            Loading connected accounts...
+        <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold tracking-wide text-black/55 uppercase">
+              Active Automations
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e7faef] text-[#0b7a44]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-        ) : accounts.length === 0 ? (
-          <div style={{ padding: "2rem 0", textAlign: "center" }}>
-            <p style={{ color: "#4b5563", marginBottom: "1rem" }}>No Instagram account connected yet.</p>
-            <button
-              onClick={handleConnect}
-              disabled={isConnecting}
-              className={CUBE_TRIGGER_CLASS}
-              style={{
-                backgroundColor: "#e1306c",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "0.375rem",
-                padding: "0.625rem 1.25rem",
-                fontWeight: 600,
-                fontSize: "0.875rem",
-                cursor: isConnecting ? "not-allowed" : "pointer",
-                opacity: isConnecting ? 0.7 : 1,
-              }}
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black">
+            {isLoading ? "…" : activeCount}
+          </p>
+          <p className="mt-1 text-xs font-medium text-black/55">
+            {automations.length === 0
+              ? "Waiting for first rule"
+              : `${automations.length - activeCount} paused`}
+          </p>
+        </div>
+
+        <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold tracking-wide text-black/55 uppercase">
+              Comments Processed
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3eaff] text-[#6d28d9]">
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black/45">
+            &mdash;
+          </p>
+          <p className="mt-1 text-xs font-medium text-black/50">
+            Execution telemetry API not connected
+          </p>
+        </div>
+
+        <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold tracking-wide text-black/55 uppercase">
+              DMs Sent
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff8dc] text-[#9a6b00]">
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black/45">
+            &mdash;
+          </p>
+          <p className="mt-1 text-xs font-medium text-black/50">
+            Execution telemetry API not connected
+          </p>
+        </div>
+      </section>
+
+      {/* Main Content Grid: Instagram Connection + Recent Activity */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Instagram Connection Status */}
+        <section className="rounded-[26px] border border-black/10 bg-white p-6 shadow-xs lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-black">
+                Instagram Connection
+              </h3>
+              <p className="text-xs font-medium text-black/55">
+                Professional account &amp; webhook delivery status
+              </p>
+            </div>
+            <Link
+              href="/dashboard/instagram"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#175fd9] hover:underline"
             >
-              <CubeFlipLabel
-                label={isConnecting ? "Connecting to Meta..." : "Connect Instagram"}
-              />
-            </button>
+              Manage
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {accounts.map((account) => (
-              <div
-                key={account.id}
-                style={{
-                  border: "1px solid #e5e7eb",
-                  borderRadius: "0.375rem",
-                  padding: "1rem",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
+
+          {isLoading ? (
+            <div className="mt-6 space-y-3">
+              <div className="h-16 animate-pulse rounded-2xl bg-black/5" />
+              <div className="h-10 animate-pulse rounded-2xl bg-black/5" />
+            </div>
+          ) : !primaryAccount ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-black/20 bg-[#f8fbff] p-6 text-center">
+              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dceeff] text-black">
+                <InstagramMark className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-bold text-black">
+                No Instagram account connected
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-black/60">
+                Authorize your Instagram Creator or Business account via Meta Unified
+                Login (no Facebook Page needed).
+              </p>
+              <button
+                type="button"
+                onClick={connectInstagram}
+                disabled={isConnectingInstagram}
+                className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-black px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-black/85 disabled:opacity-60"
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                  {account.profilePictureUrl ? (
-                    <img
-                      src={account.profilePictureUrl}
-                      alt={account.username}
-                      style={{ width: "40px", height: "40px", borderRadius: "50%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: "40px",
-                        height: "40px",
-                        borderRadius: "50%",
-                        backgroundColor: "#f3f4f6",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontWeight: 600,
-                        color: "#4b5563",
-                      }}
-                    >
-                      @
-                    </div>
-                  )}
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <span style={{ fontWeight: 600, fontSize: "1rem" }}>@{account.username}</span>
-                      <span
-                        style={{
-                          backgroundColor: account.isActive ? "#ecfdf5" : "#fef2f2",
-                          color: account.isActive ? "#065f46" : "#991b1b",
-                          fontSize: "0.75rem",
-                          fontWeight: 500,
-                          padding: "0.125rem 0.5rem",
-                          borderRadius: "9999px",
-                        }}
-                      >
-                        {account.isActive ? "Connected" : "Inactive"}
-                      </span>
-                    </div>
-                    <div style={{ color: "#6b7280", fontSize: "0.75rem", marginTop: "0.25rem" }}>
-                      Instagram ID: {account.instagramId} • Connected: {new Date(account.createdAt).toLocaleDateString()}
-                      {account.tokenExpiresAt && (
-                        <span> • Token expires: {new Date(account.tokenExpiresAt).toLocaleDateString()}</span>
-                      )}
-                      {account.webhookSubscribed ? (
-                        <span style={{ color: "#065f46", fontWeight: 600 }}> • Webhooks Active</span>
+                {isConnectingInstagram ? "Redirecting to Meta..." : "Connect Instagram"}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-3">
+              {accounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="rounded-2xl border border-black/10 bg-[#f9fbff] p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {acc.profilePictureUrl ? (
+                        <img
+                          src={acc.profilePictureUrl}
+                          alt={acc.username}
+                          className="h-10 w-10 shrink-0 rounded-full border border-black/15 object-cover"
+                        />
                       ) : (
-                        <span style={{ color: "#b45309", fontWeight: 600 }}> • Webhook Setup Pending</span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/15 bg-[#dceeff] text-sm font-bold text-black">
+                          @
+                        </span>
                       )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-black">
+                          @{acc.username}
+                        </p>
+                        <p className="text-[11px] font-medium text-black/55">
+                          {acc._count?.automationRules ?? 0}{" "}
+                          {(acc._count?.automationRules ?? 0) === 1 ? "rule" : "rules"} linked
+                        </p>
+                      </div>
                     </div>
+
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        acc.isActive
+                          ? "bg-[#e7faef] text-[#065f46]"
+                          : "bg-[#fef2f2] text-[#991b1b]"
+                      }`}
+                    >
+                      {acc.isActive ? "Connected" : "Inactive"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2.5 text-[11px]">
+                    <span
+                      className={`font-bold ${
+                        acc.webhookSubscribed ? "text-[#065f46]" : "text-[#b45309]"
+                      }`}
+                    >
+                      {acc.webhookSubscribed
+                        ? "● Comment Webhooks Active"
+                        : "● Webhook Setup Pending"}
+                    </span>
+
+                    {!acc.webhookSubscribed && (
+                      <button
+                        type="button"
+                        onClick={() => retryWebhookSetup(acc.id)}
+                        className="cursor-pointer font-bold text-[#175fd9] hover:underline"
+                      >
+                        Retry Setup
+                      </button>
+                    )}
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-                <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button
-                    onClick={handleConnect}
-                    disabled={isConnecting}
-                    className={CUBE_TRIGGER_CLASS}
-                    style={{
-                      backgroundColor: "transparent",
-                      border: "1px solid #d1d5db",
-                      borderRadius: "0.25rem",
-                      padding: "0.375rem 0.75rem",
-                      fontSize: "0.8125rem",
-                      cursor: "pointer",
-                      color: "#374151",
-                    }}
-                  >
-                    <CubeFlipLabel label="Reconnect" />
-                  </button>
-                  <button
-                    onClick={() => handleDisconnect(account.id)}
-                    disabled={disconnectingId === account.id}
-                    className={CUBE_TRIGGER_CLASS}
-                    style={{
-                      backgroundColor: "transparent",
-                      border: "1px solid #fca5a5",
-                      borderRadius: "0.25rem",
-                      padding: "0.375rem 0.75rem",
-                      fontSize: "0.8125rem",
-                      cursor: disconnectingId === account.id ? "not-allowed" : "pointer",
-                      color: "#dc2626",
-                    }}
-                  >
-                    <CubeFlipLabel
-                      label={disconnectingId === account.id ? "Disconnecting..." : "Disconnect"}
-                    />
-                  </button>
-                </div>
-              </div>
-            ))}
+        {/* Recent Automation Activity & Quick Rule Access */}
+        <section className="rounded-[26px] border border-black/10 bg-white p-6 shadow-xs lg:col-span-7">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-black">
+                Recent Automation Activity
+              </h3>
+              <p className="text-xs font-medium text-black/55">
+                Live webhook comment matches and DM dispatches
+              </p>
+            </div>
+            <Link
+              href="/dashboard/activity"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#175fd9] hover:underline"
+            >
+              View Activity
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-        )}
-      </section>
-    </div>
-  );
-}
 
-export default function DashboardPage() {
-  return (
-    <Suspense fallback={<div style={{ padding: "2rem" }}>Loading dashboard...</div>}>
-      <DashboardContent />
-    </Suspense>
+          <div className="mt-5 rounded-2xl border border-dashed border-black/15 bg-[#f8fbff] p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#dceeff] text-[#175fd9]">
+                <Activity className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-black">
+                  No recent DM execution logs available
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-black/60">
+                  Real-time Instagram comment webhook deliveries run automatically on your
+                  server when active rules match comments, though the API does not yet
+                  expose a history query endpoint for this feed.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Configured Rules Snapshot */}
+          <div className="mt-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold tracking-wide text-black/55 uppercase">
+                Configured Automations
+              </p>
+              <Link
+                href="/dashboard/automations"
+                className="text-xs font-bold text-black/70 hover:text-black"
+              >
+                All rules &rarr;
+              </Link>
+            </div>
+
+            {isLoading ? (
+              <div className="mt-3 space-y-2">
+                <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+                <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+              </div>
+            ) : recentRules.length === 0 ? (
+              <div className="mt-3 flex items-center justify-between rounded-2xl border border-black/10 bg-white px-4 py-3.5">
+                <p className="text-xs font-medium text-black/60">
+                  You haven&apos;t created any automation rules yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="cursor-pointer rounded-full bg-black px-3.5 py-1.5 text-xs font-bold text-white hover:bg-black/85"
+                >
+                  + Add Rule
+                </button>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {recentRules.map((rule) => (
+                  <button
+                    key={rule.id}
+                    type="button"
+                    onClick={() => openEditModal(rule)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-4 py-3 text-left transition-colors hover:bg-[#f5f9ff]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-black">
+                        {rule.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-black/55">
+                        {rule.instagramAccount ? `@${rule.instagramAccount.username} · ` : ""}
+                        {rule.matchType === "ANY_COMMENT"
+                          ? "Any comment"
+                          : rule.keywords.slice(0, 3).join(", ")}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        rule.isActive
+                          ? "bg-[#e7faef] text-[#065f46]"
+                          : "bg-black/10 text-black/60"
+                      }`}
+                    >
+                      {rule.isActive ? "Active" : "Paused"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
