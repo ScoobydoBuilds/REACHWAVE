@@ -1,7 +1,10 @@
 import { prisma } from "../lib/prisma.js";
 import { mapPrismaRuleToEngineRule } from "../engine/rule-mapper.js";
+import { processCommentAutomation } from "../engine/engine.js";
+import { renderAutomationTemplate } from "../engine/template.js";
 import type {
   CreateAutomationInput,
+  SimulateAutomationInput,
   UpdateAutomationInput,
 } from "../schemas/automation.schema.js";
 
@@ -55,6 +58,8 @@ export class AutomationService {
         priority: input.priority,
         userCooldownMinutes: input.userCooldownMinutes,
         dmMessageTemplate: input.dmMessageTemplate,
+        dmCtaLabel: input.dmCtaLabel ?? null,
+        dmCtaUrl: input.dmCtaUrl ?? null,
         publicReplyTemplate: input.publicReplyTemplate,
         isActive: input.isActive,
       },
@@ -170,6 +175,18 @@ export class AutomationService {
       }
     }
 
+    const nextCtaLabel =
+      input.dmCtaLabel !== undefined ? input.dmCtaLabel : existing.dmCtaLabel;
+    const nextCtaUrl =
+      input.dmCtaUrl !== undefined ? input.dmCtaUrl : existing.dmCtaUrl;
+    if (Boolean(nextCtaLabel) !== Boolean(nextCtaUrl)) {
+      const error = new Error(
+        "Provide both CTA button label and destination URL together"
+      );
+      (error as any).statusCode = 400;
+      throw error;
+    }
+
     // 3. Update record
     const updated = await prisma.automationRule.update({
       where: { id: ruleId },
@@ -233,6 +250,101 @@ export class AutomationService {
     return {
       rule: updated,
       engineRule: mapPrismaRuleToEngineRule(updated),
+    };
+  }
+
+  /**
+   * Simulates a sample Instagram comment against the user's rules for an account
+   * without persisting execution locks or sending any Meta API request.
+   */
+  async simulateAutomation(userId: string, input: SimulateAutomationInput) {
+    const isOwner = await this.verifyInstagramAccountOwnership(
+      userId,
+      input.instagramAccountId
+    );
+
+    if (!isOwner) {
+      const error = new Error(
+        "Forbidden: You do not have permission to test automations for this Instagram account"
+      );
+      (error as any).statusCode = 403;
+      throw error;
+    }
+
+    const dbRules = await prisma.automationRule.findMany({
+      where: {
+        userId,
+        instagramAccountId: input.instagramAccountId,
+      },
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+    });
+
+    const engineRules = dbRules.map(mapPrismaRuleToEngineRule);
+    const cleanUsername = input.commenterUsername?.trim().replace(/^@+/, "") || undefined;
+
+    const simulationResult = await processCommentAutomation(
+      {
+        commentId: `sim_comment_${Date.now()}`,
+        mediaId: input.mediaId?.trim() || "sim_media_default",
+        instagramAccountId: input.instagramAccountId,
+        commenterId: `sim_user_${cleanUsername || "guest"}`,
+        commenterUsername: cleanUsername,
+        text: input.commentText,
+      },
+      engineRules,
+      {
+        fallbackAccountId: input.instagramAccountId,
+        autoRecordExecution: false,
+      }
+    );
+
+    const renderedDm = simulationResult.selectedRule
+      ? renderAutomationTemplate(
+          simulationResult.selectedRule.action.dmMessageTemplate,
+          { username: cleanUsername }
+        )
+      : null;
+
+    const renderedPublicReply = simulationResult.selectedRule?.action.publicReplyTemplate
+      ? renderAutomationTemplate(
+          simulationResult.selectedRule.action.publicReplyTemplate,
+          { username: cleanUsername }
+        )
+      : null;
+
+    const ctaButton =
+      simulationResult.selectedRule?.action.dmCtaLabel &&
+      simulationResult.selectedRule?.action.dmCtaUrl
+        ? {
+            label: simulationResult.selectedRule.action.dmCtaLabel,
+            url: simulationResult.selectedRule.action.dmCtaUrl,
+          }
+        : null;
+
+    return {
+      executionStatus: simulationResult.executionStatus,
+      skipReason: simulationResult.skipReason ?? null,
+      matchedKeyword: simulationResult.matchedKeyword ?? null,
+      selectedRule: simulationResult.selectedRule
+        ? {
+            id: simulationResult.selectedRule.id,
+            name: simulationResult.selectedRule.name,
+            matchType: simulationResult.selectedRule.trigger.matchType,
+            renderedDm,
+            renderedPublicReply,
+            ctaButton,
+          }
+        : null,
+      evaluatedRules: simulationResult.evaluatedRules.map((ev) => ({
+        ruleId: ev.rule.id,
+        name: ev.rule.name,
+        isActive: ev.rule.isActive,
+        priority: ev.rule.priority ?? 0,
+        status: ev.status,
+        matchedKeyword: ev.matchedKeyword ?? null,
+        excludedKeyword: ev.excludedKeyword ?? null,
+        reason: ev.reason ?? null,
+      })),
     };
   }
 }

@@ -13,6 +13,22 @@ export interface MetaInstagramAccount {
   profilePictureUrl?: string;
 }
 
+export interface MetaInstagramMediaItem {
+  id: string;
+  caption: string | null;
+  mediaType: string;
+  mediaProductType: string | null;
+  thumbnailUrl: string | null;
+  mediaUrl: string | null;
+  permalink: string | null;
+  timestamp: string | null;
+}
+
+export interface MetaInstagramMediaResponse {
+  items: MetaInstagramMediaItem[];
+  nextCursor: string | null;
+}
+
 export interface OAuthStatePayload {
   userId: string;
   nonce: string;
@@ -389,64 +405,30 @@ export class MetaOAuthService {
     }
   }
 
-  /**
-   * 5. Private reply helper (direct message to a commenter via graph.facebook.com)
-   * Endpoint: POST https://graph.facebook.com/{version}/{ig_user_id}/messages
-   *
-   * Meta Rules & Policies:
-   * - Strictly 1 private reply per comment ID.
-   * - Standard comments (Posts, Reels, Ads): Must be sent within 7 days of comment creation.
-   * - Live comments: Disabled for now per product requirements.
-   * - recipient object must specify comment_id.
-   */
-  public async sendPrivateReply(
-    igUserId: string,
+  private formatGenericCardText(messageText: string): {
+    title: string;
+    subtitle?: string;
+  } {
+    const collapsed = messageText.replace(/\s+/g, " ").trim();
+    if (collapsed.length <= 80) {
+      return { title: collapsed };
+    }
+
+    let cut = collapsed.lastIndexOf(" ", 77);
+    if (cut < 40) cut = 77;
+    const title = `${collapsed.slice(0, cut).trim()}...`;
+    const remainder = collapsed.slice(cut).trim();
+    const subtitle =
+      remainder.length > 80 ? `${remainder.slice(0, 77).trim()}...` : remainder;
+
+    return subtitle ? { title, subtitle } : { title };
+  }
+
+  private async dispatchPrivateReplyRequest(
+    url: string,
     accessToken: string,
-    params: {
-      commentId: string;
-      messageText: string;
-      commentCreatedAt?: Date | number;
-    }
+    payload: unknown
   ): Promise<{ recipientId?: string; messageId?: string }> {
-    if (!params.commentId || !params.messageText) {
-      throw new PrivateReplyError(
-        "Missing required commentId or messageText for private reply",
-        { isDefiniteFailure: true }
-      );
-    }
-
-    const now = Date.now();
-    const commentTime = params.commentCreatedAt
-      ? params.commentCreatedAt instanceof Date
-        ? params.commentCreatedAt.getTime()
-        : typeof params.commentCreatedAt === "number"
-        ? params.commentCreatedAt
-        : new Date(params.commentCreatedAt).getTime()
-      : undefined;
-
-    // Enforce 7-day time window for standard comments
-    if (commentTime) {
-      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-      if (now - commentTime > sevenDaysMs) {
-        throw new PrivateReplyError(
-          "Private reply cannot be sent: comment is older than 7 days",
-          { isDefiniteFailure: true }
-        );
-      }
-    }
-
-    const version = this.getApiVersion();
-    const url = `https://graph.facebook.com/${version}/${igUserId}/messages`;
-
-    const payload = {
-      recipient: {
-        comment_id: params.commentId,
-      },
-      message: {
-        text: params.messageText,
-      },
-    };
-
     let res: Response;
     try {
       res = await fetch(url, {
@@ -496,7 +478,6 @@ export class MetaOAuthService {
         data?.error?.message || `Rate limit reached (HTTP ${res.status})`;
       throw new PrivateReplyError(`Meta API rate limit reached: ${errorMessage}`, {
         isRateLimit: true,
-        // Transient rate limit: neither an ordinary permanent 4xx failure nor uncertain delivery
         isDefiniteFailure: false,
         isUncertainDelivery: false,
         status: res.status,
@@ -527,6 +508,218 @@ export class MetaOAuthService {
       recipientId: data.recipient_id,
       messageId: data.message_id,
     };
+  }
+
+  /**
+   * 5. Private reply helper (direct message to a commenter via graph.facebook.com)
+   * Endpoint: POST https://graph.facebook.com/{version}/{ig_user_id}/messages
+   *
+   * Meta Rules & Policies:
+   * - Strictly 1 private reply per comment ID.
+   * - Standard comments (Posts, Reels, Ads): Must be sent within 7 days of comment creation.
+   * - Live comments: Disabled for now per product requirements.
+   * - recipient object must specify comment_id.
+   * - When ctaButton is configured, sends a Generic Template card and falls back to plain text on 4xx rejection.
+   */
+  public async sendPrivateReply(
+    igUserId: string,
+    accessToken: string,
+    params: {
+      commentId: string;
+      messageText: string;
+      ctaButton?: {
+        label: string;
+        url: string;
+      };
+      commentCreatedAt?: Date | number;
+    }
+  ): Promise<{ recipientId?: string; messageId?: string }> {
+    if (!params.commentId || !params.messageText) {
+      throw new PrivateReplyError(
+        "Missing required commentId or messageText for private reply",
+        { isDefiniteFailure: true }
+      );
+    }
+
+    const now = Date.now();
+    const commentTime = params.commentCreatedAt
+      ? params.commentCreatedAt instanceof Date
+        ? params.commentCreatedAt.getTime()
+        : typeof params.commentCreatedAt === "number"
+        ? params.commentCreatedAt
+        : new Date(params.commentCreatedAt).getTime()
+      : undefined;
+
+    // Enforce 7-day time window for standard comments
+    if (commentTime) {
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      if (now - commentTime > sevenDaysMs) {
+        throw new PrivateReplyError(
+          "Private reply cannot be sent: comment is older than 7 days",
+          { isDefiniteFailure: true }
+        );
+      }
+    }
+
+    const version = this.getApiVersion();
+    const url = `https://graph.facebook.com/${version}/${igUserId}/messages`;
+
+    if (params.ctaButton?.label && params.ctaButton?.url) {
+      const { title, subtitle } = this.formatGenericCardText(params.messageText);
+      const buttonTitle = params.ctaButton.label.trim().slice(0, 20);
+      const ctaUrl = params.ctaButton.url.trim();
+
+      const templatePayload = {
+        recipient: {
+          comment_id: params.commentId,
+        },
+        message: {
+          attachment: {
+            type: "template",
+            payload: {
+              template_type: "generic",
+              elements: [
+                {
+                  title,
+                  ...(subtitle ? { subtitle } : {}),
+                  default_action: {
+                    type: "web_url",
+                    url: ctaUrl,
+                  },
+                  buttons: [
+                    {
+                      type: "web_url",
+                      url: ctaUrl,
+                      title: buttonTitle,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      };
+
+      try {
+        return await this.dispatchPrivateReplyRequest(url, accessToken, templatePayload);
+      } catch (err) {
+        if (err instanceof PrivateReplyError && err.isDefiniteFailure) {
+          console.warn(
+            `[Meta Private Reply] Generic template card rejected (${err.message}); retrying as plain text fallback.`
+          );
+          const fallbackPayload = {
+            recipient: {
+              comment_id: params.commentId,
+            },
+            message: {
+              text: `${params.messageText}\n\n${buttonTitle}: ${ctaUrl}`,
+            },
+          };
+          return this.dispatchPrivateReplyRequest(url, accessToken, fallbackPayload);
+        }
+        throw err;
+      }
+    }
+
+    const payload = {
+      recipient: {
+        comment_id: params.commentId,
+      },
+      message: {
+        text: params.messageText,
+      },
+    };
+
+    return this.dispatchPrivateReplyRequest(url, accessToken, payload);
+  }
+
+  /**
+   * 6. Lists recent Instagram media (Posts, Carousels, Reels) for an authorized Instagram account.
+   * Endpoint: GET https://graph.facebook.com/{version}/{ig_user_id}/media
+   */
+  public async getInstagramMedia(
+    igUserId: string,
+    accessToken: string,
+    options?: { limit?: number; after?: string }
+  ): Promise<MetaInstagramMediaResponse> {
+    const version = this.getApiVersion();
+    const trimmedToken = accessToken.trim();
+    const limit = Math.min(Math.max(options?.limit ?? 18, 1), 50);
+
+    const queryMedia = async (fields: string): Promise<{ res: Response; json: any }> => {
+      const params = new URLSearchParams({
+        fields,
+        limit: String(limit),
+      });
+      if (options?.after) {
+        params.set("after", options.after);
+      }
+
+      const url = `https://graph.facebook.com/${version}/${encodeURIComponent(
+        igUserId
+      )}/media?${params.toString()}`;
+
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${trimmedToken}`,
+        },
+      });
+      const json = (await res.json()) as any;
+      return { res, json };
+    };
+
+    let { res, json } = await queryMedia(
+      "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
+    );
+
+    if ((!res.ok || json.error) && json.error?.code === 100) {
+      ({ res, json } = await queryMedia(
+        "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
+      ));
+    }
+
+    if (!res.ok || json.error) {
+      const errorMessage =
+        json.error?.message || `Failed to fetch Instagram media with HTTP ${res.status}`;
+      const err = new Error(`Instagram media fetch failed: ${errorMessage}`);
+      (err as any).statusCode = res.status >= 400 && res.status < 500 ? 502 : 502;
+      throw err;
+    }
+
+    const items: MetaInstagramMediaItem[] = Array.isArray(json.data)
+      ? json.data
+          .filter((item: any) => item && item.id)
+          .map((item: any) => {
+            const mediaType = item.media_type ? String(item.media_type) : "IMAGE";
+            const mediaUrl = item.media_url ? String(item.media_url) : null;
+            const thumbnailUrl = item.thumbnail_url
+              ? String(item.thumbnail_url)
+              : mediaType !== "VIDEO"
+                ? mediaUrl
+                : null;
+
+            return {
+              id: String(item.id),
+              caption: item.caption ? String(item.caption) : null,
+              mediaType,
+              mediaProductType: item.media_product_type
+                ? String(item.media_product_type)
+                : null,
+              thumbnailUrl,
+              mediaUrl,
+              permalink: item.permalink ? String(item.permalink) : null,
+              timestamp: item.timestamp ? String(item.timestamp) : null,
+            };
+          })
+      : [];
+
+    const nextCursor =
+      json.paging?.next && json.paging?.cursors?.after
+        ? String(json.paging.cursors.after)
+        : null;
+
+    return { items, nextCursor };
   }
 }
 

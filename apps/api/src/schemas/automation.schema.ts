@@ -1,6 +1,32 @@
 import { z } from "zod";
 import type { Request, Response, NextFunction } from "express";
 
+const optionalCtaLabelSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .min(1, "CTA button label cannot be empty")
+    .max(20, "CTA button label cannot exceed 20 characters (Meta limit)")
+    .nullable()
+    .optional(),
+);
+
+const optionalCtaUrlSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .url("CTA destination URL must be a valid URL (e.g. https://example.com)")
+    .refine(
+      (val) => /^https?:\/\//i.test(val),
+      "CTA destination URL must start with http:// or https://",
+    )
+    .max(500, "CTA destination URL cannot exceed 500 characters")
+    .nullable()
+    .optional(),
+);
+
 export const createAutomationSchema = z
   .object({
     instagramAccountId: z
@@ -45,6 +71,8 @@ export const createAutomationSchema = z
       .trim()
       .min(1, "DM message template is required")
       .max(1000, "DM message template cannot exceed 1000 characters"),
+    dmCtaLabel: optionalCtaLabelSchema,
+    dmCtaUrl: optionalCtaUrlSchema,
     publicReplyTemplate: z
       .string()
       .trim()
@@ -75,6 +103,13 @@ export const createAutomationSchema = z
     {
       message: "At least one keyword is required unless matchType is ANY_COMMENT",
       path: ["keywords"],
+    }
+  )
+  .refine(
+    (data) => Boolean(data.dmCtaLabel) === Boolean(data.dmCtaUrl),
+    {
+      message: "Provide both CTA button label and destination URL together",
+      path: ["dmCtaUrl"],
     }
   );
 
@@ -123,6 +158,8 @@ export const updateAutomationSchema = z
       .min(1, "DM message template is required")
       .max(1000, "DM message template cannot exceed 1000 characters")
       .optional(),
+    dmCtaLabel: optionalCtaLabelSchema,
+    dmCtaUrl: optionalCtaUrlSchema,
     publicReplyTemplate: z
       .string()
       .trim()
@@ -162,9 +199,31 @@ export const updateStatusSchema = z.object({
   }),
 });
 
+export const simulateAutomationSchema = z.object({
+  instagramAccountId: z
+    .string()
+    .uuid("Invalid Instagram Account ID: must be a valid UUID"),
+  commentText: z
+    .string()
+    .trim()
+    .min(1, "Sample comment text is required")
+    .max(2200, "Comment text must not exceed 2200 characters"),
+  mediaId: z
+    .string()
+    .trim()
+    .max(120, "Media ID must not exceed 120 characters")
+    .optional(),
+  commenterUsername: z
+    .string()
+    .trim()
+    .max(60, "Username must not exceed 60 characters")
+    .optional(),
+});
+
 export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
 export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
+export type SimulateAutomationInput = z.infer<typeof simulateAutomationSchema>;
 
 /**
  * Express middleware helper that validates req.body against a Zod schema.

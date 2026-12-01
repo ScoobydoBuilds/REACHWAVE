@@ -14,19 +14,132 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ApiError,
   useApiClient,
+  type ActivityExecution,
+  type ActivitySummary,
   type AutomationRule,
   type CreateAutomationInput,
   type InstagramAccount,
+  type RuleActivityStats,
   type UpdateAutomationInput,
 } from "../../lib/api";
+
+const EMPTY_SUMMARY: ActivitySummary = {
+  totalProcessed: 0,
+  dmsSent: 0,
+  failed: 0,
+  skipped: 0,
+  eligible: 0,
+};
+
+export type DashboardErrorKind =
+  | "unreachable"
+  | "unauthorized"
+  | "bad_request"
+  | "not_found"
+  | "server"
+  | "unknown";
+
+export interface DashboardErrorInfo {
+  kind: DashboardErrorKind;
+  statusCode?: number;
+  badge: string;
+  title: string;
+  message: string;
+  hint: string;
+  healthStatus?: "up" | "down";
+}
+
+function classifyError(
+  err: unknown,
+  fallbackMessage: string,
+  options: { healthStatus?: "up" | "down"; apiBaseUrl: string },
+): DashboardErrorInfo {
+  if (err instanceof ApiError) {
+    if (err.status === 401 || err.status === 403) {
+      return {
+        kind: "unauthorized",
+        statusCode: err.status,
+        badge: String(err.status),
+        title: err.status === 401 ? "Session Expired or Unauthorized" : "Access Denied",
+        message: err.message,
+        hint: "Clerk rejected or expired this session token. Try refreshing or signing back in.",
+      };
+    }
+
+    if (err.status === 404) {
+      return {
+        kind: "not_found",
+        statusCode: 404,
+        badge: "404",
+        title: "API Route or Resource Not Found",
+        message: err.message,
+        hint: "Verify the backend server has the latest routes and the requested item still exists.",
+      };
+    }
+
+    if (err.status >= 400 && err.status < 500) {
+      return {
+        kind: "bad_request",
+        statusCode: err.status,
+        badge: String(err.status),
+        title: "Invalid Request or Account State",
+        message: err.message,
+        hint: "Check the form fields or verify your Instagram account connection status.",
+      };
+    }
+
+    return {
+      kind: "server",
+      statusCode: err.status,
+      badge: String(err.status),
+      title: "Backend Server Error",
+      message: err.message,
+      hint: "Express returned a server failure. Check backend terminal logs and database connectivity.",
+    };
+  }
+
+  if (options.healthStatus === "down") {
+    return {
+      kind: "unreachable",
+      badge: "OFF",
+      title: "API Server Unreachable",
+      message: `Could not connect to the Reachwave backend (${options.apiBaseUrl}).`,
+      hint: "Automatic /health check failed. Make sure the Express API is running (pnpm dev or pnpm --filter api dev).",
+      healthStatus: "down",
+    };
+  }
+
+  if (options.healthStatus === "up") {
+    return {
+      kind: "unknown",
+      badge: "ERR",
+      title: "Request Interrupted",
+      message: err instanceof Error && err.message ? err.message : fallbackMessage,
+      hint: "/health responded normally, so the Express server is online — click Retry to reload.",
+      healthStatus: "up",
+    };
+  }
+
+  return {
+    kind: "unknown",
+    badge: "ERR",
+    title: "Unexpected Request Error",
+    message: err instanceof Error && err.message ? err.message : fallbackMessage,
+    hint: "Try again in a moment, or check the browser console for details.",
+  };
+}
 
 interface DashboardContextValue {
   accounts: InstagramAccount[];
   automations: AutomationRule[];
+  activity: ActivityExecution[];
+  activitySummary: ActivitySummary;
+  ruleStats: Record<string, RuleActivityStats>;
   isLoading: boolean;
   isRefreshing: boolean;
   isConnectingInstagram: boolean;
   error: string | null;
+  errorDetails: DashboardErrorInfo | null;
   successBanner: string | null;
   clearError: () => void;
   clearSuccessBanner: () => void;
@@ -45,8 +158,10 @@ interface DashboardContextValue {
   deleteAutomationRule: (ruleId: string) => Promise<void>;
   modalOpen: boolean;
   editingRule: AutomationRule | null;
+  duplicateDraft: AutomationRule | null;
   openCreateModal: () => void;
   openEditModal: (rule: AutomationRule) => void;
+  openDuplicateModal: (rule: AutomationRule) => void;
   closeModal: () => void;
 }
 
@@ -69,18 +184,54 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
     updateAutomation,
     updateAutomationStatus,
     deleteAutomation,
+    getActivity,
+    getApiHealth,
   } = useApiClient();
+
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
   const [accounts, setAccounts] = useState<InstagramAccount[]>([]);
   const [automations, setAutomations] = useState<AutomationRule[]>([]);
+  const [activity, setActivity] = useState<ActivityExecution[]>([]);
+  const [activitySummary, setActivitySummary] = useState<ActivitySummary>(EMPTY_SUMMARY);
+  const [ruleStats, setRuleStats] = useState<Record<string, RuleActivityStats>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isConnectingInstagram, setIsConnectingInstagram] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<DashboardErrorInfo | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
+  const [duplicateDraft, setDuplicateDraft] = useState<AutomationRule | null>(null);
+
+  const clearError = useCallback(() => {
+    setErrorDetails(null);
+  }, []);
+
+  const reportError = useCallback(
+    async (err: unknown, fallbackMessage: string, probeHealth = false) => {
+      let healthStatus: "up" | "down" | undefined;
+      if (probeHealth && !(err instanceof ApiError)) {
+        try {
+          const health = await getApiHealth();
+          healthStatus = health?.status === "success" ? "up" : "down";
+        } catch (healthErr) {
+          if (healthErr instanceof ApiError && healthErr.status >= 500) {
+            setErrorDetails(
+              classifyError(healthErr, fallbackMessage, { apiBaseUrl }),
+            );
+            return;
+          }
+          healthStatus = "down";
+        }
+      }
+      setErrorDetails(
+        classifyError(err, fallbackMessage, { healthStatus, apiBaseUrl }),
+      );
+    },
+    [apiBaseUrl, getApiHealth],
+  );
 
   const fetchAllData = useCallback(
     async (background = false) => {
@@ -91,25 +242,39 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
         } else {
           setIsLoading(true);
         }
-        setError(null);
+        setErrorDetails(null);
 
-        const [fetchedAccounts, fetchedAutomations] = await Promise.all([
+        const [fetchedAccounts, fetchedAutomations, activityRes] = await Promise.all([
           getConnectedAccounts(),
           getAutomations(),
+          getActivity({ limit: 50 }),
         ]);
 
         setAccounts(fetchedAccounts);
         setAutomations(fetchedAutomations);
+        setActivity(activityRes.data || []);
+        setActivitySummary(activityRes.summary || EMPTY_SUMMARY);
+        setRuleStats(activityRes.byRule || {});
       } catch (err) {
-        const message =
-          err instanceof ApiError ? err.message : "Failed to load dashboard data from API";
-        setError(message);
+        await reportError(
+          err,
+          "Failed to load dashboard data from API.",
+          true,
+        );
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [getAutomations, getConnectedAccounts, isAuthLoaded, isSignedIn, user],
+    [
+      getActivity,
+      getAutomations,
+      getConnectedAccounts,
+      isAuthLoaded,
+      isSignedIn,
+      reportError,
+      user,
+    ],
   );
 
   useEffect(() => {
@@ -132,36 +297,32 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
   const connectInstagram = useCallback(async () => {
     try {
       setIsConnectingInstagram(true);
-      setError(null);
+      setErrorDetails(null);
       const authUrl = await getConnectUrl();
       if (authUrl) {
         window.location.href = authUrl;
       }
     } catch (err) {
       setIsConnectingInstagram(false);
-      const message =
-        err instanceof ApiError ? err.message : "Failed to initiate Instagram connection";
-      setError(message);
+      await reportError(err, "Failed to initiate Instagram connection.", true);
     }
-  }, [getConnectUrl]);
+  }, [getConnectUrl, reportError]);
 
   const reconnectInstagram = useCallback(
     async (accountId: string) => {
       try {
         setIsConnectingInstagram(true);
-        setError(null);
+        setErrorDetails(null);
         const authUrl = await reconnectAccount(accountId);
         if (authUrl) {
           window.location.href = authUrl;
         }
       } catch (err) {
         setIsConnectingInstagram(false);
-        const message =
-          err instanceof ApiError ? err.message : "Failed to start Instagram reconnection";
-        setError(message);
+        await reportError(err, "Failed to start Instagram reconnection.", true);
       }
     },
-    [reconnectAccount],
+    [reconnectAccount, reportError],
   );
 
   const refreshAccountToken = useCallback(
@@ -191,13 +352,10 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
   const disconnectInstagramAccount = useCallback(
     async (accountId: string) => {
       await disconnectAccount(accountId);
-      setAccounts((prev) => prev.filter((acc) => acc.id !== accountId));
-      setAutomations((prev) =>
-        prev.filter((rule) => rule.instagramAccountId !== accountId),
-      );
+      await fetchAllData(true);
       setSuccessBanner("Instagram account disconnected.");
     },
-    [disconnectAccount],
+    [disconnectAccount, fetchAllData],
   );
 
   const saveAutomation = useCallback(
@@ -238,49 +396,60 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
         );
       } catch (err) {
         setAutomations(previous);
-        const message =
-          err instanceof ApiError ? err.message : "Failed to update automation status";
-        setError(message);
+        await reportError(err, "Failed to update automation status.", true);
         throw err;
       }
     },
-    [automations, updateAutomationStatus],
+    [automations, reportError, updateAutomationStatus],
   );
 
   const deleteAutomationRule = useCallback(
     async (ruleId: string) => {
       await deleteAutomation(ruleId);
-      setAutomations((prev) => prev.filter((item) => item.id !== ruleId));
+      await fetchAllData(true);
       setSuccessBanner("Automation deleted.");
     },
-    [deleteAutomation],
+    [deleteAutomation, fetchAllData],
   );
 
   const openCreateModal = useCallback(() => {
     setEditingRule(null);
+    setDuplicateDraft(null);
     setModalOpen(true);
   }, []);
 
   const openEditModal = useCallback((rule: AutomationRule) => {
+    setDuplicateDraft(null);
     setEditingRule(rule);
+    setModalOpen(true);
+  }, []);
+
+  const openDuplicateModal = useCallback((rule: AutomationRule) => {
+    setEditingRule(null);
+    setDuplicateDraft(rule);
     setModalOpen(true);
   }, []);
 
   const closeModal = useCallback(() => {
     setModalOpen(false);
     setEditingRule(null);
+    setDuplicateDraft(null);
   }, []);
 
   const value = useMemo<DashboardContextValue>(
     () => ({
       accounts,
       automations,
+      activity,
+      activitySummary,
+      ruleStats,
       isLoading,
       isRefreshing,
       isConnectingInstagram,
-      error,
+      error: errorDetails?.message ?? null,
+      errorDetails,
       successBanner,
-      clearError: () => setError(null),
+      clearError,
       clearSuccessBanner: () => setSuccessBanner(null),
       setSuccessBanner,
       refreshAll,
@@ -294,29 +463,37 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       deleteAutomationRule,
       modalOpen,
       editingRule,
+      duplicateDraft,
       openCreateModal,
       openEditModal,
+      openDuplicateModal,
       closeModal,
     }),
     [
       accounts,
+      activity,
+      activitySummary,
       automations,
+      clearError,
       closeModal,
       connectInstagram,
       deleteAutomationRule,
       disconnectInstagramAccount,
+      duplicateDraft,
       editingRule,
-      error,
+      errorDetails,
       isConnectingInstagram,
       isLoading,
       isRefreshing,
       modalOpen,
       openCreateModal,
+      openDuplicateModal,
       openEditModal,
       reconnectInstagram,
       refreshAccountToken,
       refreshAll,
       retryWebhookSetup,
+      ruleStats,
       saveAutomation,
       successBanner,
       toggleAutomationStatus,

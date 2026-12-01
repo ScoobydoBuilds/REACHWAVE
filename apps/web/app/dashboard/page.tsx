@@ -15,12 +15,22 @@ import {
 import { useMemo } from "react";
 import { InstagramMark } from "../../components/ReachwaveVisuals";
 import { useDashboardData } from "../../components/dashboard/DashboardDataContext";
+import type { ExecutionStatus } from "../../lib/api";
+
+const STATUS_STYLES: Record<ExecutionStatus, { label: string; badgeClass: string }> = {
+  SUCCESS: { label: "DM Sent", badgeClass: "bg-[#e7faef] text-[#065f46]" },
+  FAILED: { label: "Failed", badgeClass: "bg-[#fef2f2] text-[#991b1b]" },
+  SKIPPED: { label: "Skipped", badgeClass: "bg-[#fff8dc] text-[#9a6b00]" },
+  ELIGIBLE: { label: "Processing", badgeClass: "bg-[#dceeff] text-[#175fd9]" },
+};
 
 export default function DashboardOverviewPage() {
   const { user } = useUser();
   const {
     accounts,
     automations,
+    activity,
+    activitySummary,
     isLoading,
     connectInstagram,
     isConnectingInstagram,
@@ -36,6 +46,7 @@ export default function DashboardOverviewPage() {
 
   const primaryAccount = accounts[0] ?? null;
   const recentRules = automations.slice(0, 4);
+  const recentActivity = activity.slice(0, 4);
   const firstName =
     user?.firstName ||
     user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
@@ -130,11 +141,13 @@ export default function DashboardOverviewPage() {
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black/45">
-            &mdash;
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black">
+            {isLoading ? "…" : activitySummary.totalProcessed}
           </p>
-          <p className="mt-1 text-xs font-medium text-black/50">
-            Execution telemetry API not connected
+          <p className="mt-1 text-xs font-medium text-black/55">
+            {activitySummary.totalProcessed === 0
+              ? "No matched comments yet"
+              : `${activitySummary.failed} failed · ${activitySummary.skipped} skipped`}
           </p>
         </div>
 
@@ -147,11 +160,13 @@ export default function DashboardOverviewPage() {
               <Send className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black/45">
-            &mdash;
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-black">
+            {isLoading ? "…" : activitySummary.dmsSent}
           </p>
-          <p className="mt-1 text-xs font-medium text-black/50">
-            Execution telemetry API not connected
+          <p className="mt-1 text-xs font-medium text-black/55">
+            {activitySummary.dmsSent === 0
+              ? "Waiting for first comment match"
+              : "Private replies delivered via Meta"}
           </p>
         </div>
       </section>
@@ -293,23 +308,59 @@ export default function DashboardOverviewPage() {
             </Link>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-dashed border-black/15 bg-[#f8fbff] p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#dceeff] text-[#175fd9]">
-                <Activity className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-black">
-                  No recent DM execution logs available
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-black/60">
-                  Real-time Instagram comment webhook deliveries run automatically on your
-                  server when active rules match comments, though the API does not yet
-                  expose a history query endpoint for this feed.
-                </p>
+          {isLoading ? (
+            <div className="mt-5 space-y-2.5">
+              <div className="h-14 animate-pulse rounded-2xl bg-black/5" />
+              <div className="h-14 animate-pulse rounded-2xl bg-black/5" />
+            </div>
+          ) : recentActivity.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-black/15 bg-[#f8fbff] p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#dceeff] text-[#175fd9]">
+                  <Activity className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-black">
+                    No DM execution events recorded yet
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-black/60">
+                    When someone comments a matching keyword on your Instagram posts, real-time
+                    DM deliveries and error statuses will show up here automatically.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-5 space-y-2">
+              {recentActivity.map((item) => {
+                const badge = STATUS_STYLES[item.status] || STATUS_STYLES.ELIGIBLE;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-black/10 bg-[#f9fbff] px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-black">
+                        {item.automationRule?.name || "Automation Rule"}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-black/55">
+                        {item.automationRule?.instagramAccount?.username
+                          ? `@${item.automationRule.instagramAccount.username} · `
+                          : ""}
+                        Comment #{item.commentId.slice(-8)} ·{" "}
+                        {new Date(item.executedAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.badgeClass}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Configured Rules Snapshot */}
           <div className="mt-5">

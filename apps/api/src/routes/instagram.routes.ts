@@ -28,4 +28,7 @@ router.post("/accounts/:id/reconnect", requireUser, instagramController.reconnec
 // 8. POST /api/instagram/accounts/:id/subscribe-webhooks — Retry account-level webhook subscription
 router.post("/accounts/:id/subscribe-webhooks", requireUser, instagramController.retryWebhookSubscription.bind(instagramController));
 
+// 9. GET /api/instagram/accounts/:id/media — List recent Instagram posts & reels for visual post selection
+router.get("/accounts/:id/media", requireUser, instagramController.listAccountMedia.bind(instagramController));
+
 export default router;

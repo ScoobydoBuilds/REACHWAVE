@@ -21,6 +21,10 @@ export class AutomationController {
         engineRule: result.engineRule,
       });
     } catch (error: any) {
+      if (error.statusCode === 400) {
+        res.status(400).json({ success: false, error: error.message });
+        return;
+      }
       if (error.statusCode === 403) {
         res.status(403).json({ success: false, error: error.message });
         return;
@@ -148,6 +152,10 @@ export class AutomationController {
         engineRule: result.engineRule,
       });
     } catch (error: any) {
+      if (error.statusCode === 400) {
+        res.status(400).json({ success: false, error: error.message });
+        return;
+      }
       if (error.statusCode === 403) {
         res.status(403).json({ success: false, error: error.message });
         return;
@@ -242,6 +250,40 @@ export class AutomationController {
       res.status(500).json({
         success: false,
         error: "Failed to update automation status",
+        details: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  /**
+   * POST /api/automations/simulate
+   * Simulates comment matching and DM template rendering without sending any real DM.
+   */
+  async simulate(req: Request, res: Response): Promise<void> {
+    try {
+      const user = req.user;
+      if (!user) {
+        res.status(401).json({ success: false, error: "Unauthorized" });
+        return;
+      }
+
+      const result = await automationService.simulateAutomation(user.id, req.body);
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: any) {
+      if (error.statusCode === 400) {
+        res.status(400).json({ success: false, error: error.message });
+        return;
+      }
+      if (error.statusCode === 403) {
+        res.status(403).json({ success: false, error: error.message });
+        return;
+      }
+      res.status(500).json({
+        success: false,
+        error: "Failed to simulate automation rules",
         details: error instanceof Error ? error.message : "Unknown error",
       });
     }

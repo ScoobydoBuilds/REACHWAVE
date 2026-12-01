@@ -42,6 +42,8 @@ export interface AutomationRule {
   caseSensitive: boolean;
   userCooldownMinutes: number | null;
   dmMessageTemplate: string;
+  dmCtaLabel: string | null;
+  dmCtaUrl: string | null;
   publicReplyTemplate: string | null;
   createdAt: string;
   updatedAt: string;
@@ -64,6 +66,8 @@ export interface CreateAutomationInput {
   priority: number;
   userCooldownMinutes?: number | null;
   dmMessageTemplate: string;
+  dmCtaLabel?: string | null;
+  dmCtaUrl?: string | null;
   publicReplyTemplate?: string | null;
   isActive: boolean;
 }
@@ -94,6 +98,117 @@ export interface HealthResponse {
   status: string;
   message: string;
   timestamp: string;
+}
+
+export type ExecutionStatus = "ELIGIBLE" | "SKIPPED" | "SUCCESS" | "FAILED";
+
+export interface ActivityExecution {
+  id: string;
+  automationRuleId: string;
+  instagramAccountId: string | null;
+  commentId: string;
+  commenterId: string;
+  status: ExecutionStatus;
+  skipReason: string | null;
+  messageId: string | null;
+  executedAt: string;
+  automationRule?: {
+    id: string;
+    name: string;
+    matchType: KeywordMatchType;
+    keywords: string[];
+    targetType: PostTargetType;
+    instagramAccountId: string;
+    instagramAccount?: {
+      id: string;
+      username: string;
+      instagramId: string;
+    } | null;
+  } | null;
+}
+
+export interface ActivitySummary {
+  totalProcessed: number;
+  dmsSent: number;
+  failed: number;
+  skipped: number;
+  eligible: number;
+}
+
+export interface RuleActivityStats {
+  total: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface ActivityResponse {
+  success: boolean;
+  count: number;
+  total: number;
+  summary: ActivitySummary;
+  byRule: Record<string, RuleActivityStats>;
+  data: ActivityExecution[];
+}
+
+export interface InstagramMediaItem {
+  id: string;
+  caption: string | null;
+  mediaType: string;
+  mediaProductType: string | null;
+  thumbnailUrl: string | null;
+  mediaUrl: string | null;
+  permalink: string | null;
+  timestamp: string | null;
+}
+
+export interface InstagramMediaResponse {
+  success: boolean;
+  count: number;
+  nextCursor: string | null;
+  data: InstagramMediaItem[];
+}
+
+export interface SimulateAutomationInput {
+  instagramAccountId: string;
+  commentText: string;
+  mediaId?: string;
+  commenterUsername?: string;
+}
+
+export interface SimulateEvaluatedRule {
+  ruleId: string;
+  name: string;
+  isActive: boolean;
+  priority: number;
+  status:
+    | "MATCHED"
+    | "NO_MATCH"
+    | "EXCLUDED_KEYWORD"
+    | "TARGET_MISMATCH"
+    | "ACCOUNT_MISMATCH"
+    | "INACTIVE_RULE";
+  matchedKeyword: string | null;
+  excludedKeyword: string | null;
+  reason: string | null;
+}
+
+export interface SimulateAutomationResult {
+  executionStatus: "ELIGIBLE" | "SKIPPED";
+  skipReason: string | null;
+  matchedKeyword: string | null;
+  selectedRule: {
+    id: string;
+    name: string;
+    matchType: KeywordMatchType;
+    renderedDm: string | null;
+    renderedPublicReply: string | null;
+    ctaButton: {
+      label: string;
+      url: string;
+    } | null;
+  } | null;
+  evaluatedRules: SimulateEvaluatedRule[];
 }
 
 export class ApiError extends Error {
@@ -277,6 +392,58 @@ export function useApiClient() {
     return request<HealthResponse>("/health");
   }, [request]);
 
+  const getActivity = useCallback(
+    async (filters?: {
+      status?: ExecutionStatus;
+      instagramAccountId?: string;
+      automationRuleId?: string;
+      limit?: number;
+      offset?: number;
+    }): Promise<ActivityResponse> => {
+      const params = new URLSearchParams();
+      if (filters?.status) params.set("status", filters.status);
+      if (filters?.instagramAccountId) params.set("instagramAccountId", filters.instagramAccountId);
+      if (filters?.automationRuleId) params.set("automationRuleId", filters.automationRuleId);
+      if (filters?.limit !== undefined) params.set("limit", String(filters.limit));
+      if (filters?.offset !== undefined) params.set("offset", String(filters.offset));
+      const query = params.toString();
+      return request<ActivityResponse>(query ? `/api/activity?${query}` : "/api/activity");
+    },
+    [request],
+  );
+
+  const getAccountMedia = useCallback(
+    async (
+      accountId: string,
+      options?: { limit?: number; after?: string },
+    ): Promise<InstagramMediaResponse> => {
+      const params = new URLSearchParams();
+      if (options?.limit !== undefined) params.set("limit", String(options.limit));
+      if (options?.after) params.set("after", options.after);
+      const query = params.toString();
+      return request<InstagramMediaResponse>(
+        query
+          ? `/api/instagram/accounts/${accountId}/media?${query}`
+          : `/api/instagram/accounts/${accountId}/media`,
+      );
+    },
+    [request],
+  );
+
+  const simulateAutomation = useCallback(
+    async (input: SimulateAutomationInput): Promise<SimulateAutomationResult> => {
+      const res = await request<{ success: boolean; data: SimulateAutomationResult }>(
+        "/api/automations/simulate",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      );
+      return res.data;
+    },
+    [request],
+  );
+
   return {
     request,
     getConnectedAccounts,
@@ -291,5 +458,8 @@ export function useApiClient() {
     updateAutomationStatus,
     deleteAutomation,
     getApiHealth,
+    getActivity,
+    getAccountMedia,
+    simulateAutomation,
   };
 }

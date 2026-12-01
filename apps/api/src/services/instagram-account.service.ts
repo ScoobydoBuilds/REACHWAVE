@@ -328,6 +328,46 @@ export class InstagramAccountService {
       state,
     };
   }
+
+  /**
+   * Lists recent Instagram posts and reels for a connected account owned by the user.
+   */
+  async listAccountMedia(
+    userId: string,
+    accountId: string,
+    options?: { limit?: number; after?: string }
+  ) {
+    const account = await prisma.instagramAccount.findFirst({
+      where: {
+        id: accountId,
+        userId,
+      },
+      select: {
+        id: true,
+        instagramId: true,
+        accessTokenEncrypted: true,
+      },
+    });
+
+    if (!account) {
+      const error = new Error(
+        "Instagram account not found or not owned by authenticated user"
+      );
+      (error as any).statusCode = 404;
+      throw error;
+    }
+
+    if (!account.accessTokenEncrypted) {
+      const error = new Error(
+        "No access token stored for this Instagram account. Please reconnect."
+      );
+      (error as any).statusCode = 400;
+      throw error;
+    }
+
+    const plainToken = decryptToken(account.accessTokenEncrypted);
+    return metaOAuthService.getInstagramMedia(account.instagramId, plainToken, options);
+  }
 }
 
 export const instagramAccountService = new InstagramAccountService();

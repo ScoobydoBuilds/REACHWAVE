@@ -293,6 +293,52 @@ export class InstagramController {
       });
     }
   }
+
+  /**
+   * GET /api/instagram/accounts/:id/media
+   * Lists recent Instagram posts and reels for the authenticated user's connected account.
+   */
+  async listAccountMedia(req: Request, res: Response): Promise<void> {
+    try {
+      const user = req.user;
+      if (!user) {
+        res.status(401).json({ success: false, error: "Unauthorized" });
+        return;
+      }
+
+      const { id } = req.params;
+      if (!id || typeof id !== "string") {
+        res.status(400).json({ success: false, error: "Missing account ID" });
+        return;
+      }
+
+      const { limit, after } = req.query;
+      const parsedLimit =
+        typeof limit === "string" && limit.trim() ? Number.parseInt(limit, 10) : undefined;
+      if (parsedLimit !== undefined && Number.isNaN(parsedLimit)) {
+        res.status(400).json({ success: false, error: "Invalid limit parameter" });
+        return;
+      }
+
+      const result = await instagramAccountService.listAccountMedia(user.id, id, {
+        limit: parsedLimit,
+        after: typeof after === "string" && after.trim() ? after.trim() : undefined,
+      });
+
+      res.status(200).json({
+        success: true,
+        count: result.items.length,
+        nextCursor: result.nextCursor,
+        data: result.items,
+      });
+    } catch (error: any) {
+      const status = typeof error?.statusCode === "number" ? error.statusCode : 500;
+      res.status(status).json({
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to load Instagram media",
+      });
+    }
+  }
 }
 
 export const instagramController = new InstagramController();

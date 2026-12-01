@@ -6,12 +6,20 @@ import {
   createAutomationSchema,
   updateAutomationSchema,
   updateStatusSchema,
+  simulateAutomationSchema,
 } from "../schemas/automation.schema.js";
 
 const router = Router();
 
 // Enforce Clerk authentication for all automation endpoints
 router.use(requireUser);
+
+// 0. POST /api/automations/simulate — Dry-run sample comment matching & DM preview
+router.post(
+  "/simulate",
+  validateBody(simulateAutomationSchema),
+  automationController.simulate.bind(automationController)
+);
 
 // 1. POST /api/automations — Create an automation rule
 router.post(

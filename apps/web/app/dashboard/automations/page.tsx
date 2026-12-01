@@ -2,8 +2,10 @@
 
 import {
   CheckCircle2,
+  Copy,
   Edit3,
   Filter,
+  FlaskConical,
   PauseCircle,
   Plus,
   Search,
@@ -14,6 +16,7 @@ import { useMemo, useState } from "react";
 import { InstagramMark } from "../../../components/ReachwaveVisuals";
 import { ConfirmDialog } from "../../../components/dashboard/ConfirmDialog";
 import { useDashboardData } from "../../../components/dashboard/DashboardDataContext";
+import { RuleSimulatorModal } from "../../../components/dashboard/RuleSimulatorModal";
 import type { AutomationRule, KeywordMatchType } from "../../../lib/api";
 
 const MATCH_LABELS: Record<KeywordMatchType, string> = {
@@ -29,9 +32,11 @@ export default function AutomationsPage() {
   const {
     accounts,
     automations,
+    ruleStats,
     isLoading,
     openCreateModal,
     openEditModal,
+    openDuplicateModal,
     toggleAutomationStatus,
     deleteAutomationRule,
     connectInstagram,
@@ -44,6 +49,7 @@ export default function AutomationsPage() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [ruleToDelete, setRuleToDelete] = useState<AutomationRule | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
 
   const filteredRules = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -96,14 +102,26 @@ export default function AutomationsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black/85"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Create Automation
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {accounts.length > 0 && automations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSimulatorOpen(true)}
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-black/15 bg-white px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#dceeff]"
+            >
+              <FlaskConical className="h-4 w-4 text-[#175fd9]" aria-hidden="true" />
+              Test Rules
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black/85"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create Automation
+          </button>
+        </div>
       </div>
 
       {/* Filters Toolbar */}
@@ -272,6 +290,12 @@ export default function AutomationsPage() {
                         Priority {rule.priority}
                       </span>
                     )}
+
+                    {rule.dmCtaLabel && rule.dmCtaUrl && (
+                      <span className="rounded-full bg-[#dceeff] px-2.5 py-0.5 text-[11px] font-bold text-[#175fd9]">
+                        Button: {rule.dmCtaLabel}
+                      </span>
+                    )}
                   </div>
 
                   {/* Metadata Columns: Post, Keyword, Activity */}
@@ -322,7 +346,11 @@ export default function AutomationsPage() {
                         Rule Activity
                       </p>
                       <p className="mt-1 font-semibold text-black/80">
-                        Updated {new Date(rule.updatedAt).toLocaleDateString()}
+                        {(ruleStats[rule.id]?.total ?? 0) > 0
+                          ? `${ruleStats[rule.id]?.sent ?? 0} ${
+                              (ruleStats[rule.id]?.sent ?? 0) === 1 ? "DM" : "DMs"
+                            } sent · ${ruleStats[rule.id]?.total ?? 0} processed`
+                          : "0 DMs sent"}
                         {rule.userCooldownMinutes
                           ? ` · ${rule.userCooldownMinutes}m cooldown`
                           : ""}
@@ -366,6 +394,16 @@ export default function AutomationsPage() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() => openDuplicateModal(rule)}
+                      aria-label={`Duplicate ${rule.name}`}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 text-xs font-bold text-black transition-colors hover:bg-[#dceeff]"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Duplicate</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => openEditModal(rule)}
                       aria-label={`Edit ${rule.name}`}
                       className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/15 bg-white px-3.5 text-xs font-bold text-black transition-colors hover:bg-[#dceeff]"
@@ -403,6 +441,11 @@ export default function AutomationsPage() {
         isLoading={isDeleting}
         onCancel={() => setRuleToDelete(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <RuleSimulatorModal
+        open={simulatorOpen}
+        onClose={() => setSimulatorOpen(false)}
       />
     </div>
   );

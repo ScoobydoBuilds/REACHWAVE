@@ -305,3 +305,78 @@ export function StickerKeywordTag({
     </div>
   );
 }
+
+/** Animated die-cut error sticker for 400 / 401 / 404 / 500 / offline API alerts */
+export function StickerApiAlert({
+  code = "ERR",
+  kind = "server",
+  className,
+}: {
+  code?: string;
+  kind?: "unreachable" | "unauthorized" | "bad_request" | "not_found" | "server" | "unknown";
+  className?: string;
+}) {
+  const isCritical = kind === "server" || kind === "unreachable";
+  const isNotFound = kind === "not_found";
+  const fillColor = isCritical ? "#fb4903" : isNotFound ? "#e9ccff" : "#ffd731";
+  const accentColor = isCritical ? "#ffd731" : isNotFound ? "#4da2ff" : "#fb4903";
+  const textColor = isCritical ? "#ffffff" : "#000000";
+  const displayCode = code.slice(0, 4).toUpperCase();
+
+  return (
+    <div className={className} aria-hidden="true">
+      <svg
+        width="84"
+        height="76"
+        viewBox="0 0 92 84"
+        fill="none"
+        className="will-change-transform animate-sticker-float-a motion-reduce:animate-none"
+      >
+        {/* Ink offset backing */}
+        <path
+          d="M18 14L70 10C77.5 9.4 83.5 15.2 83.5 22.8V56C83.5 63.5 77.5 69.5 70 69.5H19C11.5 69.5 5.5 63.5 5.5 56V26.5C5.5 19.8 11 14.5 18 14Z"
+          transform="translate(3.5, 4.5)"
+          fill="#000000"
+        />
+        {/* Crisp white die-cut edge */}
+        <path
+          d="M18 14L70 10C77.5 9.4 83.5 15.2 83.5 22.8V56C83.5 63.5 77.5 69.5 70 69.5H19C11.5 69.5 5.5 63.5 5.5 56V26.5C5.5 19.8 11 14.5 18 14Z"
+          fill="#ffffff"
+          stroke="#000000"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+        {/* Inner colored card */}
+        <path
+          d="M20 19L68.5 15.5C73.8 15.1 78.2 19.3 78.2 24.6V54.5C78.2 59.8 73.9 64 68.6 64H20.5C15.2 64 11 59.8 11 54.5V28.2C11 23.3 14.9 19.4 20 19Z"
+          fill={fillColor}
+          stroke="#000000"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        {/* Top alert badge dot / mini bolt */}
+        <circle cx="24" cy="29" r="5" fill={accentColor} stroke="#000000" strokeWidth="1.5" />
+        <path
+          d="M66 23L62.5 29H67L63.5 35"
+          stroke={textColor}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Bold status code */}
+        <text
+          x="45"
+          y="51"
+          textAnchor="middle"
+          fill={textColor}
+          fontSize={displayCode.length >= 4 ? 17 : 21}
+          fontWeight="900"
+          letterSpacing="0.5"
+          fontFamily="sans-serif"
+        >
+          {displayCode}
+        </text>
+      </svg>
+    </div>
+  );
+}

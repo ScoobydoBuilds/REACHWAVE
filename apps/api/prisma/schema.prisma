@@ -81,6 +81,8 @@ model AutomationRule {
 
   // Action Configuration
   dmMessageTemplate   String
+  dmCtaLabel          String?
+  dmCtaUrl            String?
   publicReplyTemplate String?
 
   createdAt           DateTime              @default(now())

@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "AutomationRule" ADD COLUMN IF NOT EXISTS "dmCtaLabel" TEXT,
+ADD COLUMN IF NOT EXISTS "dmCtaUrl" TEXT;

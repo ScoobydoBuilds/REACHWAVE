@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { InstagramMark, ReachwaveLogoMark } from "../ReachwaveVisuals";
+import { InstagramMark, ReachwaveLogoMark, StickerApiAlert } from "../ReachwaveVisuals";
 import { AutomationModal } from "./AutomationModal";
 import { useDashboardData } from "./DashboardDataContext";
 
@@ -92,7 +92,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     isConnectingInstagram,
     openCreateModal,
     openEditModal,
-    error,
+    errorDetails,
     clearError,
     successBanner,
     clearSuccessBanner,
@@ -680,25 +680,75 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           )}
 
-          {error && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ef4444]/40 bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]">
-              <span className="flex items-center gap-2 font-medium">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {error}
-              </span>
-              <div className="flex items-center gap-2">
+          {errorDetails && (
+            <div
+              role="alert"
+              className={`mb-5 flex flex-col justify-between gap-4 rounded-[24px] border p-4 shadow-xs animate-[reachwave-card-enter_0.28s_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none sm:flex-row sm:items-center sm:p-5 ${
+                errorDetails.kind === "server" || errorDetails.kind === "unreachable"
+                  ? "border-[#fb4903]/45 bg-gradient-to-r from-[#fff3ef] via-white to-[#fff9f7]"
+                  : errorDetails.kind === "not_found"
+                    ? "border-black/20 bg-gradient-to-r from-[#f6efff] via-white to-[#f6faff]"
+                    : "border-black/20 bg-gradient-to-r from-[#fff9db] via-white to-[#f6faff]"
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <StickerApiAlert
+                  code={errorDetails.badge}
+                  kind={errorDetails.kind}
+                  className="shrink-0"
+                />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-black/15 bg-black px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                      {errorDetails.statusCode
+                        ? `HTTP ${errorDetails.statusCode}`
+                        : errorDetails.kind === "unreachable"
+                          ? "API Offline"
+                          : "Network"}
+                    </span>
+                    {errorDetails.healthStatus && (
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          errorDetails.healthStatus === "up"
+                            ? "border-[#10b981]/35 bg-[#ecfdf5] text-[#065f46]"
+                            : "border-[#fb4903]/35 bg-[#fff3ef] text-[#b83200]"
+                        }`}
+                      >
+                        /health: {errorDetails.healthStatus === "up" ? "OK" : "Failed"}
+                      </span>
+                    )}
+                    <h3 className="text-sm font-extrabold text-black">
+                      {errorDetails.title}
+                    </h3>
+                  </div>
+                  <p className="text-sm font-semibold text-black/80">
+                    {errorDetails.message}
+                  </p>
+                  <p className="text-xs leading-relaxed text-black/60">
+                    {errorDetails.hint}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={refreshAll}
-                  className="cursor-pointer rounded-full bg-[#dc2626] px-3 py-1 text-xs font-bold text-white hover:bg-[#b91c1c]"
+                  disabled={isRefreshing}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-black/85 disabled:opacity-60"
                 >
-                  Retry
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  {isRefreshing ? "Retrying..." : "Retry"}
                 </button>
                 <button
                   type="button"
                   onClick={clearError}
                   aria-label="Dismiss error"
-                  className="cursor-pointer rounded-full p-1 hover:bg-black/5"
+                  className="cursor-pointer rounded-full border border-black/15 bg-white p-2 text-black/65 transition-colors hover:bg-black/5 hover:text-black"
                 >
                   <X className="h-4 w-4" />
                 </button>

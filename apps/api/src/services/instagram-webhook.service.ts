@@ -5,6 +5,7 @@ import { normalizeComment } from "../engine/normalizer.js";
 import { mapPrismaRuleToEngineRule } from "../engine/rule-mapper.js";
 import { PrismaExecutionHistoryStore } from "../engine/prisma-history.js";
 import { processCommentAutomation } from "../engine/engine.js";
+import { renderAutomationTemplate } from "../engine/template.js";
 import { metaOAuthService } from "./meta-oauth.service.js";
 
 /**
@@ -237,12 +238,22 @@ export class InstagramWebhookService {
             }
 
             try {
+              const { dmMessageTemplate, dmCtaLabel, dmCtaUrl } =
+                evaluationResult.selectedRule.action;
+              const renderedMessage = renderAutomationTemplate(dmMessageTemplate, {
+                username: normalizedComment.commenterUsername,
+              });
+
               const replyResult = await metaOAuthService.sendPrivateReply(
                 account.instagramId,
                 plainToken,
                 {
                   commentId: normalizedComment.commentId,
-                  messageText: evaluationResult.selectedRule.action.dmMessageTemplate,
+                  messageText: renderedMessage,
+                  ctaButton:
+                    dmCtaLabel && dmCtaUrl
+                      ? { label: dmCtaLabel, url: dmCtaUrl }
+                      : undefined,
                   commentCreatedAt: normalizedComment.timestamp,
                 }
               );

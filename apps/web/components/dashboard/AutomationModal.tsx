@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Check,
+  ExternalLink,
+  Film,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Plus,
+  RefreshCw,
+  Workflow,
+  X,
+} from "lucide-react";
 import {
   ApiError,
+  useApiClient,
   type CreateAutomationInput,
+  type InstagramMediaItem,
   type KeywordMatchType,
   type PostTargetType,
 } from "../../lib/api";
@@ -33,6 +46,70 @@ const MATCH_TYPE_OPTIONS: { value: KeywordMatchType; label: string; hint: string
   },
 ];
 
+interface StarterTemplate {
+  id: string;
+  label: string;
+  ruleName: string;
+  matchType: KeywordMatchType;
+  keywords: string;
+  dm: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  publicReply: string;
+  cooldown: string;
+}
+
+const STARTER_TEMPLATES: StarterTemplate[] = [
+  {
+    id: "reel-link",
+    label: "Reel Link Delivery",
+    ruleName: "Reel Link Auto-DM",
+    matchType: "CONTAINS_WORD",
+    keywords: "link, send, url",
+    dm: "Hey {{username}}! Thanks for commenting — tap below to open the link.",
+    ctaLabel: "Open Link",
+    ctaUrl: "https://your-link.com",
+    publicReply: "Sent to your DMs!",
+    cooldown: "60",
+  },
+  {
+    id: "free-guide",
+    label: "Free PDF / Guide",
+    ruleName: "Free Guide Download",
+    matchType: "CONTAINS_WORD",
+    keywords: "guide, pdf, free",
+    dm: "Hey {{username}}! Your free guide is ready — tap below to download it.",
+    ctaLabel: "Grab the Guide",
+    ctaUrl: "https://your-link.com/guide",
+    publicReply: "Check your DM requests!",
+    cooldown: "60",
+  },
+  {
+    id: "promo-code",
+    label: "Promo Code Drop",
+    ruleName: "Discount Code DM",
+    matchType: "CONTAINS_WORD",
+    keywords: "code, discount, offer",
+    dm: "Hey {{username}}! Use code SAVE20 at checkout for 20% off.",
+    ctaLabel: "Shop the Offer",
+    ctaUrl: "https://your-store.com",
+    publicReply: "Just sent your code!",
+    cooldown: "120",
+  },
+  {
+    id: "waitlist",
+    label: "Waitlist / Access",
+    ruleName: "Waitlist Early Access",
+    matchType: "CONTAINS_WORD",
+    keywords: "waitlist, join, early",
+    dm: "Hey {{username}}! Thanks for joining early — claim your invite below.",
+    ctaLabel: "Join Waitlist",
+    ctaUrl: "https://your-link.com/waitlist",
+    publicReply: "Invite sent via DM!",
+    cooldown: "",
+  },
+];
+
 function parseCommaTags(raw: string): string[] {
   return Array.from(
     new Set(
@@ -49,11 +126,13 @@ export function AutomationModal() {
     accounts,
     modalOpen,
     editingRule,
+    duplicateDraft,
     closeModal,
     saveAutomation,
     connectInstagram,
     isConnectingInstagram,
   } = useDashboardData();
+  const { getAccountMedia } = useApiClient();
 
   const [instagramAccountId, setInstagramAccountId] = useState("");
   const [name, setName] = useState("");
@@ -63,34 +142,50 @@ export function AutomationModal() {
   const [keywordsText, setKeywordsText] = useState("");
   const [excludeText, setExcludeText] = useState("");
   const [dmMessageTemplate, setDmMessageTemplate] = useState("");
+  const [dmCtaLabel, setDmCtaLabel] = useState("");
+  const [dmCtaUrl, setDmCtaUrl] = useState("");
   const [publicReplyTemplate, setPublicReplyTemplate] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [priority, setPriority] = useState(0);
   const [cooldownMinutes, setCooldownMinutes] = useState("");
   const [isActive, setIsActive] = useState(true);
 
+  const [mediaItems, setMediaItems] = useState<InstagramMediaItem[]>([]);
+  const [mediaNextCursor, setMediaNextCursor] = useState<string | null>(null);
+  const [isLoadingMedia, setIsLoadingMedia] = useState(false);
+  const [isLoadingMoreMedia, setIsLoadingMoreMedia] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [showManualIds, setShowManualIds] = useState(false);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const selectedPostIds = useMemo(() => parseCommaTags(postIdsText), [postIdsText]);
 
   useEffect(() => {
     if (!modalOpen) return;
     setFormError(null);
-    if (editingRule) {
-      setInstagramAccountId(editingRule.instagramAccountId);
-      setName(editingRule.name);
-      setTargetType(editingRule.targetType);
-      setPostIdsText(editingRule.targetPostIds.join(", "));
-      setMatchType(editingRule.matchType);
-      setKeywordsText(editingRule.keywords.join(", "));
-      setExcludeText(editingRule.excludeKeywords.join(", "));
-      setDmMessageTemplate(editingRule.dmMessageTemplate);
-      setPublicReplyTemplate(editingRule.publicReplyTemplate || "");
-      setCaseSensitive(editingRule.caseSensitive);
-      setPriority(editingRule.priority);
+    setMediaError(null);
+    setShowManualIds(false);
+    const sourceRule = editingRule ?? duplicateDraft;
+    if (sourceRule) {
+      setInstagramAccountId(sourceRule.instagramAccountId);
+      setName(editingRule ? sourceRule.name : `${sourceRule.name} (Copy)`);
+      setTargetType(sourceRule.targetType);
+      setPostIdsText(sourceRule.targetPostIds.join(", "));
+      setMatchType(sourceRule.matchType);
+      setKeywordsText(sourceRule.keywords.join(", "));
+      setExcludeText(sourceRule.excludeKeywords.join(", "));
+      setDmMessageTemplate(sourceRule.dmMessageTemplate);
+      setDmCtaLabel(sourceRule.dmCtaLabel || "");
+      setDmCtaUrl(sourceRule.dmCtaUrl || "");
+      setPublicReplyTemplate(sourceRule.publicReplyTemplate || "");
+      setCaseSensitive(sourceRule.caseSensitive);
+      setPriority(sourceRule.priority);
       setCooldownMinutes(
-        editingRule.userCooldownMinutes ? String(editingRule.userCooldownMinutes) : "",
+        sourceRule.userCooldownMinutes ? String(sourceRule.userCooldownMinutes) : "",
       );
-      setIsActive(editingRule.isActive);
+      setIsActive(editingRule ? sourceRule.isActive : true);
     } else {
       setInstagramAccountId(accounts[0]?.id || "");
       setName("");
@@ -100,13 +195,15 @@ export function AutomationModal() {
       setKeywordsText("");
       setExcludeText("");
       setDmMessageTemplate("");
+      setDmCtaLabel("");
+      setDmCtaUrl("");
       setPublicReplyTemplate("");
       setCaseSensitive(false);
       setPriority(0);
       setCooldownMinutes("");
       setIsActive(true);
     }
-  }, [accounts, editingRule, modalOpen]);
+  }, [accounts, duplicateDraft, editingRule, modalOpen]);
 
   useEffect(() => {
     if (!modalOpen) return undefined;
@@ -118,6 +215,83 @@ export function AutomationModal() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeModal, isSubmitting, modalOpen]);
+
+  useEffect(() => {
+    if (!modalOpen || targetType !== "SPECIFIC_POSTS" || !instagramAccountId) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingMedia(true);
+    setMediaError(null);
+
+    getAccountMedia(instagramAccountId, { limit: 12 })
+      .then((res) => {
+        if (cancelled) return;
+        setMediaItems(res.data || []);
+        setMediaNextCursor(res.nextCursor ?? null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Could not load Instagram posts for this account.";
+        setMediaError(msg);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingMedia(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [getAccountMedia, instagramAccountId, modalOpen, targetType]);
+
+  const reloadMedia = useCallback(
+    async (cursor?: string) => {
+      if (!instagramAccountId) return;
+      try {
+        if (cursor) {
+          setIsLoadingMoreMedia(true);
+        } else {
+          setIsLoadingMedia(true);
+        }
+        setMediaError(null);
+        const res = await getAccountMedia(instagramAccountId, {
+          limit: 12,
+          after: cursor,
+        });
+        setMediaItems((prev) => {
+          if (!cursor) return res.data || [];
+          const seen = new Set(prev.map((m) => m.id));
+          return [...prev, ...(res.data || []).filter((m) => !seen.has(m.id))];
+        });
+        setMediaNextCursor(res.nextCursor ?? null);
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Could not load Instagram posts for this account.";
+        setMediaError(msg);
+      } finally {
+        setIsLoadingMedia(false);
+        setIsLoadingMoreMedia(false);
+      }
+    },
+    [getAccountMedia, instagramAccountId],
+  );
+
+  const toggleMediaSelection = useCallback(
+    (mediaId: string) => {
+      const current = parseCommaTags(postIdsText);
+      const next = current.includes(mediaId)
+        ? current.filter((id) => id !== mediaId)
+        : [...current, mediaId];
+      setPostIdsText(next.join(", "));
+    },
+    [postIdsText],
+  );
 
   if (!modalOpen) return null;
 
@@ -153,6 +327,29 @@ export function AutomationModal() {
       return;
     }
 
+    const trimmedCtaLabel = dmCtaLabel.trim();
+    const trimmedCtaUrl = dmCtaUrl.trim();
+    if (Boolean(trimmedCtaLabel) !== Boolean(trimmedCtaUrl)) {
+      setFormError("Provide both CTA Button Label and Destination URL, or leave both blank.");
+      return;
+    }
+    if (trimmedCtaLabel.length > 20) {
+      setFormError("CTA Button Label must be 20 characters or fewer (Meta limit).");
+      return;
+    }
+    if (trimmedCtaUrl) {
+      try {
+        const parsed = new URL(trimmedCtaUrl);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          setFormError("CTA Destination URL must start with http:// or https://.");
+          return;
+        }
+      } catch {
+        setFormError("Enter a valid CTA Destination URL (e.g. https://example.com).");
+        return;
+      }
+    }
+
     let parsedCooldown: number | null = null;
     if (cooldownMinutes.trim()) {
       const n = Number(cooldownMinutes.trim());
@@ -175,6 +372,8 @@ export function AutomationModal() {
       priority: Number.isFinite(priority) ? Math.min(100, Math.max(0, Math.round(priority))) : 0,
       userCooldownMinutes: parsedCooldown,
       dmMessageTemplate: trimmedDm,
+      dmCtaLabel: trimmedCtaLabel || null,
+      dmCtaUrl: trimmedCtaUrl || null,
       publicReplyTemplate: publicReplyTemplate.trim() ? publicReplyTemplate.trim() : null,
       isActive,
     };
@@ -208,12 +407,16 @@ export function AutomationModal() {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-black/10 bg-[#f6faff] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/15 bg-[#dceeff] text-black">
-              <Sparkles className="h-4 w-4 text-[#175fd9]" aria-hidden="true" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/15 bg-[#dceeff] text-[#175fd9]">
+              <Workflow className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
               <h2 id="automation-modal-title" className="text-lg font-bold text-black">
-                {editingRule ? "Edit Automation Rule" : "Create Automation Rule"}
+                {editingRule
+                  ? "Edit Automation Rule"
+                  : duplicateDraft
+                    ? "Duplicate Automation Rule"
+                    : "Create Automation Rule"}
               </h2>
               <p className="text-xs text-black/60">
                 Configure comment matching, post scope, and instant DM delivery
@@ -258,6 +461,35 @@ export function AutomationModal() {
             </div>
           )}
 
+          {!editingRule && !duplicateDraft && (
+            <div className="rounded-2xl border border-black/10 bg-[#f8fbff] p-3.5">
+              <p className="text-[11px] font-bold tracking-wide text-black/60 uppercase">
+                One-Click Starter Templates
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {STARTER_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setName(tpl.ruleName);
+                      setMatchType(tpl.matchType);
+                      setKeywordsText(tpl.keywords);
+                      setDmMessageTemplate(tpl.dm);
+                      setDmCtaLabel(tpl.ctaLabel);
+                      setDmCtaUrl(tpl.ctaUrl);
+                      setPublicReplyTemplate(tpl.publicReply);
+                      setCooldownMinutes(tpl.cooldown);
+                    }}
+                    className="cursor-pointer rounded-full border border-black/15 bg-white px-3 py-1 text-xs font-bold text-black transition-colors hover:border-black hover:bg-[#dceeff]"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Account & Name */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">
@@ -266,7 +498,15 @@ export function AutomationModal() {
               </span>
               <select
                 value={instagramAccountId}
-                onChange={(e) => setInstagramAccountId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setInstagramAccountId(nextId);
+                  setMediaItems([]);
+                  setMediaNextCursor(null);
+                  if (!editingRule) {
+                    setPostIdsText("");
+                  }
+                }}
                 disabled={accounts.length === 0}
                 className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm font-medium text-black focus:border-[#4da2ff] focus:outline-none disabled:bg-black/5"
               >
@@ -308,8 +548,8 @@ export function AutomationModal() {
                   { id: "ALL_POSTS", label: "All Posts & Reels", desc: "Global profile rule" },
                   {
                     id: "SPECIFIC_POSTS",
-                    label: "Specific Post IDs",
-                    desc: "Pin to specific media IDs",
+                    label: "Specific Posts & Reels",
+                    desc: "Click thumbnails to target",
                   },
                 ] as const
               ).map((option) => {
@@ -333,14 +573,164 @@ export function AutomationModal() {
             </div>
 
             {targetType === "SPECIFIC_POSTS" && (
-              <div className="mt-3">
-                <input
-                  type="text"
-                  value={postIdsText}
-                  onChange={(e) => setPostIdsText(e.target.value)}
-                  placeholder="Enter Instagram Media IDs separated by commas (e.g. 1804921048291)"
-                  className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm text-black placeholder:text-black/35 focus:border-[#4da2ff] focus:outline-none"
-                />
+              <div className="mt-3 space-y-3 rounded-2xl border border-black/10 bg-[#f8fbff] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-black">
+                      Select Posts or Reels
+                    </span>
+                    <span className="rounded-full bg-[#dceeff] px-2.5 py-0.5 text-[11px] font-bold text-[#175fd9]">
+                      {selectedPostIds.length} selected
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowManualIds((v) => !v)}
+                      className="cursor-pointer text-[11px] font-bold text-black/60 hover:text-black"
+                    >
+                      {showManualIds ? "Hide ID input" : "Enter ID manually"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => reloadMedia()}
+                      disabled={isLoadingMedia || !instagramAccountId}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/15 bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:bg-[#dceeff] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${isLoadingMedia ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {isLoadingMedia ? (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <div
+                        key={i}
+                        className="aspect-[4/5] animate-pulse rounded-xl border border-black/10 bg-black/5"
+                      />
+                    ))}
+                  </div>
+                ) : mediaError ? (
+                  <div className="rounded-xl border border-[#fb4903]/30 bg-[#fff3ef] p-3.5 text-xs text-[#9a2b00]">
+                    <p className="font-bold">{mediaError}</p>
+                    <p className="mt-1 text-black/65">
+                      You can retry loading posts or paste Media IDs manually below.
+                    </p>
+                  </div>
+                ) : mediaItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-black/15 bg-white p-5 text-center text-xs text-black/60">
+                    No published posts or reels were returned for this Instagram account.
+                  </div>
+                ) : (
+                  <div className="max-h-[260px] space-y-2.5 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {mediaItems.map((item) => {
+                        const isSelected = selectedPostIds.includes(item.id);
+                        const isReel =
+                          item.mediaProductType === "REELS" || item.mediaType === "VIDEO";
+                        const isCarousel = item.mediaType === "CAROUSEL_ALBUM";
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => toggleMediaSelection(item.id)}
+                            aria-pressed={isSelected}
+                            className={`group relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-xl border text-left transition-all ${
+                              isSelected
+                                ? "border-[#175fd9] ring-2 ring-[#4da2ff]"
+                                : "border-black/15 bg-white hover:border-black/40"
+                            }`}
+                          >
+                            {item.thumbnailUrl ? (
+                              <img
+                                src={item.thumbnailUrl}
+                                alt={item.caption || "Instagram post thumbnail"}
+                                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#dceeff] to-[#e9ccff] p-3 text-center text-black/65">
+                                {isReel ? (
+                                  <Film className="h-6 w-6" aria-hidden="true" />
+                                ) : (
+                                  <ImageIcon className="h-6 w-6" aria-hidden="true" />
+                                )}
+                                <span className="mt-1 text-[10px] font-bold uppercase">
+                                  No preview
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Top Badges: Type + Checkmark */}
+                            <div className="absolute inset-x-2 top-2 flex items-center justify-between">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+                                {isReel ? (
+                                  <Film className="h-2.5 w-2.5" aria-hidden="true" />
+                                ) : isCarousel ? (
+                                  <Layers className="h-2.5 w-2.5" aria-hidden="true" />
+                                ) : (
+                                  <ImageIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                                )}
+                                {isReel ? "Reel" : isCarousel ? "Carousel" : "Post"}
+                              </span>
+
+                              <span
+                                className={`flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
+                                  isSelected
+                                    ? "border-[#175fd9] bg-[#175fd9] text-white"
+                                    : "border-white/80 bg-black/35 text-transparent"
+                                }`}
+                              >
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                              </span>
+                            </div>
+
+                            {/* Bottom Caption Overlay */}
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pt-6 pb-2 text-white">
+                              <p className="truncate text-[11px] font-semibold">
+                                {item.caption || "Untitled post"}
+                              </p>
+                              <p className="text-[10px] text-white/75">
+                                {item.timestamp
+                                  ? new Date(item.timestamp).toLocaleDateString()
+                                  : `#${item.id.slice(-6)}`}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {mediaNextCursor && (
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => reloadMedia(mediaNextCursor)}
+                          disabled={isLoadingMoreMedia}
+                          className="cursor-pointer rounded-full border border-black/15 bg-white px-4 py-1.5 text-xs font-bold text-black hover:bg-[#dceeff] disabled:opacity-50"
+                        >
+                          {isLoadingMoreMedia ? "Loading..." : "Load more posts"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(showManualIds || Boolean(mediaError)) && (
+                  <input
+                    type="text"
+                    value={postIdsText}
+                    onChange={(e) => setPostIdsText(e.target.value)}
+                    placeholder="Or paste Instagram Media IDs separated by commas (e.g. 1804921048291)"
+                    className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-xs text-black placeholder:text-black/35 focus:border-[#4da2ff] focus:outline-none"
+                  />
+                )}
               </div>
             )}
           </div>
@@ -399,23 +789,120 @@ export function AutomationModal() {
           {/* DM & Public Reply Templates */}
           <div className="space-y-4">
             <label className="block">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-wide text-black/70 uppercase">
                   Private DM Message
                 </span>
-                <span className="text-[11px] font-medium text-black/45">
-                  {dmMessageTemplate.length}/1000
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDmMessageTemplate((prev) => {
+                        const needsSpace = prev.length > 0 && !/\s$/.test(prev);
+                        return `${prev}${needsSpace ? " " : ""}{{username}}`;
+                      })
+                    }
+                    className="cursor-pointer rounded-full border border-black/15 bg-[#dceeff] px-2.5 py-0.5 text-[11px] font-bold text-[#175fd9] transition-colors hover:bg-[#c5e2ff]"
+                  >
+                    + {"{{username}}"}
+                  </button>
+                  <span className="text-[11px] font-medium text-black/45">
+                    {dmMessageTemplate.length}/1000
+                  </span>
+                </div>
               </div>
               <textarea
                 rows={3}
                 maxLength={1000}
                 value={dmMessageTemplate}
                 onChange={(e) => setDmMessageTemplate(e.target.value)}
-                placeholder="Hey! Thanks for commenting — here is the link you asked for:"
+                placeholder="Hey {{username}}! Thanks for commenting — here is the link you asked for:"
                 className="mt-1.5 w-full resize-y rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm text-black placeholder:text-black/35 focus:border-[#4da2ff] focus:outline-none"
               />
+              <span className="mt-1 block text-[11px] text-black/50">
+                Use <code className="rounded bg-black/5 px-1 py-0.5 font-mono">{"{{username}}"}</code> to personalize with the commenter&apos;s @handle.
+              </span>
             </label>
+
+            {/* Rich CTA DM Button (Optional) */}
+            <div className="rounded-2xl border border-black/10 bg-[#f8fbff] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Link2 className="h-3.5 w-3.5 text-[#175fd9]" aria-hidden="true" />
+                  <span className="text-xs font-bold tracking-wide text-black/75 uppercase">
+                    Clickable DM Button (Optional)
+                  </span>
+                </div>
+                {(dmCtaLabel || dmCtaUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDmCtaLabel("");
+                      setDmCtaUrl("");
+                    }}
+                    className="cursor-pointer text-[11px] font-bold text-black/55 hover:text-black"
+                  >
+                    Clear button
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-black/65">
+                      Button Label
+                    </span>
+                    <span className="text-[11px] font-medium text-black/45">
+                      {dmCtaLabel.length}/20
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={dmCtaLabel}
+                    onChange={(e) => setDmCtaLabel(e.target.value)}
+                    placeholder="e.g. Grab the Guide"
+                    className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm text-black placeholder:text-black/35 focus:border-[#4da2ff] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold text-black/65">
+                    Destination URL
+                  </span>
+                  <input
+                    type="url"
+                    maxLength={500}
+                    value={dmCtaUrl}
+                    onChange={(e) => setDmCtaUrl(e.target.value)}
+                    placeholder="https://your-site.com/guide"
+                    className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm text-black placeholder:text-black/35 focus:border-[#4da2ff] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {dmCtaLabel.trim() && dmCtaUrl.trim() ? (
+                <div className="rounded-2xl border border-black/10 bg-white p-3.5">
+                  <p className="text-[10px] font-bold tracking-wide text-black/45 uppercase">
+                    Instagram DM Card Preview
+                  </p>
+                  <div className="mt-2 max-w-[300px] overflow-hidden rounded-2xl border border-black/15 bg-[#f9fbff]">
+                    <div className="px-3.5 py-2.5 text-xs font-semibold text-black/85">
+                      {dmMessageTemplate.trim() || "Your personalized DM message appears here"}
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5 border-t border-black/10 bg-[#dceeff] px-3 py-2 text-xs font-extrabold text-[#175fd9]">
+                      <span>{dmCtaLabel.trim()}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-black/50">
+                  Sends a tappable Instagram link card instead of a raw pasted URL (automatically falls back to plain text if unsupported).
+                </p>
+              )}
+            </div>
 
             <label className="block">
               <div className="flex items-center justify-between">

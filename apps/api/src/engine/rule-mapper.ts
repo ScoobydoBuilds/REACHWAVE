@@ -35,6 +35,8 @@ export function mapPrismaRuleToEngineRule(
     action: {
       type: "SEND_DM",
       dmMessageTemplate: prismaRule.dmMessageTemplate,
+      dmCtaLabel: prismaRule.dmCtaLabel ?? undefined,
+      dmCtaUrl: prismaRule.dmCtaUrl ?? undefined,
       publicReplyTemplate: prismaRule.publicReplyTemplate ?? undefined,
     },
     createdAt: prismaRule.createdAt,

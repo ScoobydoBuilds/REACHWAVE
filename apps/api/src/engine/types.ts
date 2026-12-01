@@ -22,6 +22,8 @@ export interface AutomationRuleCooldown {
 export interface AutomationRuleAction {
   type: "SEND_DM";
   dmMessageTemplate: string;
+  dmCtaLabel?: string;
+  dmCtaUrl?: string;
   publicReplyTemplate?: string;
 }
 

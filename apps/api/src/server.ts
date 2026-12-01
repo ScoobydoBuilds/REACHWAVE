@@ -7,6 +7,7 @@ import { clerkMiddleware } from "@clerk/express";
 import webhookRouter from "./routes/webhook.routes.js";
 import automationRouter from "./routes/automation.routes.js";
 import instagramRouter from "./routes/instagram.routes.js";
+import activityRouter from "./routes/activity.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -48,6 +49,9 @@ app.use("/api/automations", automationRouter);
 
 // Mount Instagram account connection routes
 app.use("/api/instagram", instagramRouter);
+
+// Mount automation execution activity routes
+app.use("/api/activity", activityRouter);
 
 app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({
