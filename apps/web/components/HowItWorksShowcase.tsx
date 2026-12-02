@@ -108,10 +108,10 @@ const STAGE_ITEMS = [
 ];
 
 const QUICK_PROMPTS = [
-  { label: 'Try "LINK"', comment: "Send me the LINK please!" },
-  { label: 'Try "PRICE"', comment: "What's the PRICE for Pro?" },
-  { label: 'Try "GUIDE"', comment: "Drop the creator GUIDE!" },
-  { label: "No keyword", comment: "Love this edit!" },
+  { label: "LINK", comment: "Send me the LINK please!" },
+  { label: "PRICE", comment: "What's the PRICE for Pro?" },
+  { label: "GUIDE", comment: "Drop the creator GUIDE!" },
+  { label: "No match", comment: "Love this edit!" },
 ];
 
 const CYCLE_DURATION_MS = 10500;
@@ -406,14 +406,16 @@ export function HowItWorksShowcase() {
           }}
           className="relative w-full max-w-[344px] sm:max-w-[384px]"
         >
-          {/* Crisp 3D offset black backing slab */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 rounded-[32px] border border-black bg-black [transform:translate3d(10px,12px,-22px)] sm:[transform:translate3d(14px,16px,-26px)]"
-          />
+          {/* Phone-only wrapper keeps the 3D black backing slab locked strictly to the phone frame */}
+          <div className="relative">
+            {/* Crisp 3D offset black backing slab */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[32px] border border-black bg-black [transform:translate3d(10px,12px,-22px)] sm:[transform:translate3d(14px,16px,-26px)]"
+            />
 
-          {/* Primary Elevated Phone Card */}
-          <div className="relative overflow-hidden rounded-[32px] border-[1.5px] border-black bg-white">
+            {/* Primary Elevated Phone Card */}
+            <div className="relative overflow-hidden rounded-[32px] border-[1.5px] border-black bg-white">
             {/* Instagram Post Header */}
             <div className="relative z-10 flex items-center justify-between border-b border-black bg-white px-4 py-3">
               <div className="flex items-center gap-2.5">
@@ -578,6 +580,7 @@ export function HowItWorksShowcase() {
                 <CubeFlipLabel label="Send" />
               </button>
             </form>
+            </div>
           </div>
 
           {/* Stage 3 Floating Keyword Detection Pill */}
@@ -607,14 +610,14 @@ export function HowItWorksShowcase() {
               scale: customTest ? 1 : dmScale,
               z: 56,
             }}
-            className="pointer-events-none relative z-30 mt-3 w-full sm:absolute sm:right-[-44px] sm:bottom-[58px] sm:mt-0 sm:w-[274px]"
+            className="pointer-events-none absolute inset-x-2.5 bottom-[54px] z-30 sm:inset-x-auto sm:right-[-44px] sm:bottom-[58px] sm:w-[274px]"
           >
             <div
               aria-hidden="true"
               className="hidden sm:block absolute inset-0 rounded-[20px] bg-black [transform:translate3d(6px,7px,-10px)]"
             />
             <div
-              className={`relative rounded-[20px] border-[1.5px] border-black p-3.5 ${
+              className={`relative rounded-[20px] border-[1.5px] border-black p-3.5 shadow-[4px_5px_0_#000] sm:shadow-none ${
                 customTest && !customTest.matchedKeyword
                   ? "bg-white text-black"
                   : "bg-[#5c4ade] text-white"
@@ -689,35 +692,49 @@ export function HowItWorksShowcase() {
         </motion.div>
       </div>
 
-      {/* Interactive Stage Scrubber + Quick Keyword Test Chips */}
-      <div className="mt-2 flex w-full flex-col items-center gap-2.5">
-        {/* Quick Interactive Comment Presets */}
+      {/* Sleek Try Chips + Unified Stage Stepper Dock */}
+      <div className="mt-3 flex w-full flex-col items-center gap-3">
+        {/* Subtle Quick-Try Keyword Row */}
         <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {QUICK_PROMPTS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => runLiveCommentTest(preset.comment)}
-              className={`${CUBE_TRIGGER_CLASS} cursor-pointer rounded-full border border-black bg-[#ffd731] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-black transition-colors hover:bg-[#ffe46b]`}
-            >
-              <CubeFlipLabel label={preset.label} />
-            </button>
-          ))}
+          <span className="mr-0.5 text-[11px] font-bold tracking-wide text-black/50 uppercase">
+            Try:
+          </span>
+          {QUICK_PROMPTS.map((preset) => {
+            const isPresetSelected = customTest?.commentText === preset.comment;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => runLiveCommentTest(preset.comment)}
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                  isPresetSelected
+                    ? "border-black bg-[#ffd731] text-black shadow-[0_2px_0_#000]"
+                    : "border-black/15 bg-white/85 text-black/75 hover:border-black hover:bg-[#ffd731] hover:text-black"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
 
           {customTest && (
             <button
               type="button"
               onClick={resetToAutoLoop}
-              className={`${CUBE_TRIGGER_CLASS} inline-flex cursor-pointer items-center gap-1 rounded-full border border-black bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-black hover:bg-[#e9e9e9]`}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/20 bg-white px-2.5 py-0.5 text-[11px] font-bold text-black transition-colors hover:border-black hover:bg-[#dceeff]"
             >
-              <RotateCcw className="h-3 w-3" />
-              <CubeFlipLabel label="Resume Loop" />
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              Resume
             </button>
           )}
         </div>
 
-        {/* Clickable Stage Timeline Pills + Play/Pause */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {/* Single-Row Unified Playback & Stage Dock */}
+        <div
+          className="inline-flex max-w-full items-center gap-1 rounded-full border border-black bg-white p-1 shadow-[0_4px_0_#000]"
+          role="group"
+          aria-label="Automation playback steps"
+        >
           {!prefersReducedMotion && (
             <button
               type="button"
@@ -726,33 +743,42 @@ export function HowItWorksShowcase() {
                 setIsPlaying((prev) => !prev);
               }}
               aria-label={isPlaying ? "Pause animation" : "Play animation"}
-              className={`${CUBE_TRIGGER_CLASS} inline-flex cursor-pointer items-center gap-1 rounded-full border border-black bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-black [--cube-top-color:#175fd9] hover:bg-[#e9e9e9]`}
+              title={isPlaying ? "Pause" : "Play"}
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-[#f4f8ff] text-black transition-colors hover:border-black hover:bg-[#dceeff]"
             >
-              {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-              <CubeFlipLabel label={isPlaying ? "Pause" : "Play"} />
+              {isPlaying ? (
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+              )}
             </button>
           )}
 
-          {STAGE_ITEMS.map((item, idx) => {
-            const active = idx === stageIndex;
-            return (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => {
-                  setCustomTest(null);
-                  jumpToStage(idx);
-                }}
-                className={`${CUBE_TRIGGER_CLASS} cursor-pointer rounded-full border border-black px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors ${
-                  active
-                    ? "bg-black text-white [--cube-top-color:#7ee8ff]"
-                    : "bg-white text-black [--cube-top-color:#175fd9] hover:bg-[#e9e9e9]"
-                }`}
-              >
-                <CubeFlipLabel label={`0${idx + 1}. ${item.label}`} />
-              </button>
-            );
-          })}
+          <div className="flex items-center gap-0.5">
+            {STAGE_ITEMS.map((item, idx) => {
+              const active = idx === stageIndex;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  title={item.label}
+                  aria-label={`Step 0${idx + 1}: ${item.label}`}
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => {
+                    setCustomTest(null);
+                    jumpToStage(idx);
+                  }}
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    active
+                      ? "bg-black px-3 text-white"
+                      : "text-black/50 hover:bg-[#dceeff] hover:text-black"
+                  }`}
+                >
+                  {active ? `0${idx + 1} · ${item.label}` : `0${idx + 1}`}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

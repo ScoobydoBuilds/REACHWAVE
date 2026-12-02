@@ -57,7 +57,7 @@ const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export function ReachwaveFaq() {
-  const [openId, setOpenId] = useState<string>("meta-safe");
+  const [openId, setOpenId] = useState<string>("");
   const prefersReducedMotion = useReducedMotion();
 
   const toggleItem = (id: string) => {

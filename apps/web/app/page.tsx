@@ -85,6 +85,8 @@ function ConnectInstagramLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
+      target="_blank"
+      rel="noopener noreferrer"
       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-7 py-3.5 text-[15px]!`}
     >
       <CubeFlipLabel label="Connect" />
@@ -97,6 +99,8 @@ function StartForFreeLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
+      target="_blank"
+      rel="noopener noreferrer"
       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-8 py-4 text-[15px]!`}
     >
       <CubeFlipLabel label="Start for Free" />
@@ -201,6 +205,8 @@ export default function HomePage() {
               fallback={
                 <Link
                   href="/sign-up"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Get Started Free" />
@@ -210,12 +216,16 @@ export default function HomePage() {
               <Show when="signed-out">
                 <Link
                   href="/sign-up"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Get Started Free" />
                 </Link>
                 <Link
                   href="/sign-in"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Login" />
@@ -224,6 +234,8 @@ export default function HomePage() {
               <Show when="signed-in">
                 <Link
                   href="/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Open Dashboard" />
@@ -234,39 +246,15 @@ export default function HomePage() {
         </ScrollHeroStage>
       </section>
 
-      {/* 3. Product Introduction — Before vs After */}
-      <section id="product" className={styles.sheetBackdropSky}>
+      {/* 3. Interactive 3D How It Works Showcase */}
+      <section id="how-it-works" className={styles.sheetBackdropSky}>
         <ScrollSheet className={`${styles.bandSheet} ${styles.bandWhite}`}>
-          <ScrollParallax
-            fromY={-18}
-            toY={24}
-            className="pointer-events-none absolute inset-x-0 top-[52%] z-[1] h-[200px] sm:top-[54%] sm:h-[260px] lg:h-[340px]"
-          >
-            <ReachwaveBandWave variant="intro" className="top-0 opacity-85" />
-          </ScrollParallax>
-          <div className={styles.container}>
-            <ScrollReveal className="relative z-[3] mb-8">
-              <h2 className={`${styles.displayText} ${styles.introTitle} m-0!`}>
-                YOUR IG INBOX,
-                <br />
-                ON AUTOPILOT.
-              </h2>
-            </ScrollReveal>
-
-            <ReachwaveBeforeAfter />
-          </div>
-        </ScrollSheet>
-      </section>
-
-      {/* 4. Interactive 3D How It Works Showcase */}
-      <section id="how-it-works" className={styles.sheetBackdropWhite}>
-        <ScrollSheet className={`${styles.bandSheet} ${styles.bandSky}`}>
           <ScrollParallax
             fromY={-18}
             toY={24}
             className="pointer-events-none absolute inset-x-0 top-[14%] z-[1] h-[200px] sm:top-[18%] sm:h-[260px] lg:h-[340px]"
           >
-            <ReachwaveBandWave variant="cta" className="top-0 opacity-85" />
+            <ReachwaveBandWave variant="intro" className="top-0 opacity-85" />
           </ScrollParallax>
           <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24">
             <ScrollReveal className="flex flex-col items-start text-left">
@@ -286,6 +274,8 @@ export default function HomePage() {
                   fallback={
                     <Link
                       href="/sign-up"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                     >
                       <CubeFlipLabel label="Get Started" />
@@ -295,6 +285,8 @@ export default function HomePage() {
                   <Show when="signed-out">
                     <Link
                       href="/sign-up"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                     >
                       <CubeFlipLabel label="Get Started" />
@@ -303,6 +295,8 @@ export default function HomePage() {
                   <Show when="signed-in">
                     <Link
                       href="/dashboard"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                     >
                       <CubeFlipLabel label="Get Started" />
@@ -315,6 +309,30 @@ export default function HomePage() {
             <ScrollReveal delay={0.1}>
               <HowItWorksShowcase />
             </ScrollReveal>
+          </div>
+        </ScrollSheet>
+      </section>
+
+      {/* 4. Product Introduction — Before vs After */}
+      <section id="product" className={styles.sheetBackdropWhite}>
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandSky}`}>
+          <ScrollParallax
+            fromY={-18}
+            toY={24}
+            className="pointer-events-none absolute inset-x-0 top-[52%] z-[1] h-[200px] sm:top-[54%] sm:h-[260px] lg:h-[340px]"
+          >
+            <ReachwaveBandWave variant="cta" className="top-0 opacity-85" />
+          </ScrollParallax>
+          <div className={styles.container}>
+            <ScrollReveal className="relative z-[3] mb-8">
+              <h2 className={`${styles.displayText} ${styles.introTitle} m-0!`}>
+                YOUR IG INBOX,
+                <br />
+                ON AUTOPILOT.
+              </h2>
+            </ScrollReveal>
+
+            <ReachwaveBeforeAfter />
           </div>
         </ScrollSheet>
       </section>
@@ -469,11 +487,11 @@ export default function HomePage() {
                   className="flex flex-wrap items-center gap-6 text-[13px] font-semibold text-black/60"
                   aria-label="Footer Navigation"
                 >
-                  <a href="#product" className="transition-colors hover:text-black">
-                    Product
-                  </a>
                   <a href="#how-it-works" className="transition-colors hover:text-black">
                     How it works
+                  </a>
+                  <a href="#product" className="transition-colors hover:text-black">
+                    Product
                   </a>
                   <a href="#features" className="transition-colors hover:text-black">
                     Features

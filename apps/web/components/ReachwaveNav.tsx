@@ -21,14 +21,14 @@ export function ReachwaveNav() {
 
         {/* Center: Pill Navigation Links */}
         <div className={styles.navCenter}>
-          <a href="#product" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
-            <CubeFlipLabel label="Product" />
-          </a>
           <a
             href="#how-it-works"
             className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
           >
             <CubeFlipLabel label="How it works" />
+          </a>
+          <a href="#product" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
+            <CubeFlipLabel label="Product" />
           </a>
           <a href="#features" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
             <CubeFlipLabel label="Features" />
@@ -53,18 +53,24 @@ export function ReachwaveNav() {
             <Show when="signed-out">
               <Link
                 href="/sign-in?redirect_url=%2Fdashboard"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Dashboard" />
               </Link>
               <Link
                 href="/sign-in"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Login" />
               </Link>
               <Link
                 href="/sign-up"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Get Started" />
@@ -73,6 +79,8 @@ export function ReachwaveNav() {
             <Show when="signed-in">
               <Link
                 href="/dashboard"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Dashboard" />
@@ -89,18 +97,18 @@ export function ReachwaveNav() {
       {menuOpen && (
         <div className={styles.mobileDrawer}>
           <a
-            href="#product"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <CubeFlipLabel label="Product" />
-          </a>
-          <a
             href="#how-it-works"
             className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
             onClick={() => setMenuOpen(false)}
           >
             <CubeFlipLabel label="How it works" />
+          </a>
+          <a
+            href="#product"
+            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
+            onClick={() => setMenuOpen(false)}
+          >
+            <CubeFlipLabel label="Product" />
           </a>
           <a
             href="#features"
@@ -120,6 +128,8 @@ export function ReachwaveNav() {
             <Show when="signed-out">
               <Link
                 href="/sign-in?redirect_url=%2Fdashboard"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >
@@ -127,6 +137,8 @@ export function ReachwaveNav() {
               </Link>
               <Link
                 href="/sign-in"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >
@@ -136,6 +148,8 @@ export function ReachwaveNav() {
             <Show when="signed-in">
               <Link
                 href="/dashboard"
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >

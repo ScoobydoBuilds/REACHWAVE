@@ -1,6 +1,28 @@
 import React from "react";
 
-export function ReachwaveLogoMark({ size = 36 }: { size?: number }) {
+export interface ReachwaveLogoMarkProps {
+  size?: number;
+  /** Surface theme for stroke contrast ("light" = #000, "dark" = #fff, "auto" = currentColor with dark: invert) */
+  theme?: "light" | "dark" | "auto";
+  /** Render purely in monochrome ink/white without the #4da2ff blue dot */
+  monochrome?: boolean;
+  className?: string;
+}
+
+export function ReachwaveLogoMark({
+  size = 36,
+  theme = "light",
+  monochrome = false,
+  className,
+}: ReachwaveLogoMarkProps) {
+  const strokeColor =
+    theme === "dark" ? "#ffffff" : theme === "auto" ? "currentColor" : "#000000";
+  const dotColor = monochrome ? strokeColor : "#4da2ff";
+  const svgClassName =
+    [theme === "auto" ? "text-black dark:text-white" : null, className]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
   return (
     <svg
       width={size}
@@ -9,16 +31,22 @@ export function ReachwaveLogoMark({ size = 36 }: { size?: number }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
+      className={svgClassName}
     >
-      <circle cx="20" cy="20" r="19" fill="#ffffff" stroke="#000000" strokeWidth="1.5" />
       <path
-        d="M9.5 22.5C12.5 15.5 16.5 15.5 19.5 21C22.5 26.5 26.5 26.5 30.5 17.5"
-        stroke="#000000"
-        strokeWidth="3.2"
+        d="M36.8 16.4 A17.2 17.2 0 1 1 28.1 4.8"
+        stroke={strokeColor}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.8 22.8 C12.2 14.4 16.4 14.4 19.6 20.0 C22.8 25.6 26.2 25.0 29.9 17.5"
+        stroke={strokeColor}
+        strokeWidth="3.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="29.5" cy="14" r="3.2" fill="#4da2ff" stroke="#000000" strokeWidth="1.2" />
+      <circle cx="33.7" cy="9.7" r="2.75" fill={dotColor} />
     </svg>
   );
 }

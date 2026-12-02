@@ -24,17 +24,26 @@ app.use(
 // Standard JSON parser for other API routes
 app.use(express.json());
 
-// Clerk middleware configuration
+// Clerk middleware configuration (strictly from environment variables)
 const publishableKey =
   process.env.CLERK_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
-  "pk_test_c3Ryb25nLWNvdWdhci02NzIuY2xlcmsuYWNjb3VudHMuZGV2JA";
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-const secretKey = process.env.CLERK_SECRET_KEY || "sk_test_C9mdP62VnPxv9bkQJBLNF5LmnuG9JppA3oG8nb8E5F";
+const secretKey = process.env.CLERK_SECRET_KEY;
+
+if (process.env.NODE_ENV !== "test" && (!publishableKey || !secretKey)) {
+  throw new Error(
+    "Missing required Clerk environment variables: CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY"
+  );
+}
 
 app.use((req, res, next) => {
   // In test environment with simulated test identity, bypass remote token validation
   if (process.env.NODE_ENV === "test" && req.headers["x-test-clerk-id"]) {
+    return next();
+  }
+
+  if (!publishableKey || !secretKey) {
     return next();
   }
 

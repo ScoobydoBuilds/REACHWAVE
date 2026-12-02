@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Barlow_Condensed, Plus_Jakarta_Sans } from "next/font/google";
 import { AppHeader } from "../components/AppHeader";
 import { ReachwaveCursor } from "../components/ReachwaveCursor";
+import { AgentationProvider } from "../components/dev/AgentationProvider";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,7 @@ export default function RootLayout({
           <ReachwaveCursor />
           <AppHeader />
           {children}
+          <AgentationProvider />
         </ClerkProvider>
       </body>
     </html>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useReducedMotion } from "framer-motion";
-import { AlertCircle, ArrowRight, Check, Clock, Sparkles, Zap } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Clock, Gauge, Send } from "lucide-react";
 import styles from "../app/page.module.css";
 
 type CompareView = "both" | "before" | "after";
@@ -136,7 +136,7 @@ export function ReachwaveBeforeAfter() {
         </div>
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#ffd731] px-3.5 py-1.5 text-[11px] font-extrabold tracking-[0.04em] uppercase shadow-[0_3px_0_#000]">
-          <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+          <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
           0.3s vs 4h manual
         </span>
       </div>
@@ -238,7 +238,7 @@ export function ReachwaveBeforeAfter() {
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#55db9c] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] text-black uppercase">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  <Send className="h-3 w-3" aria-hidden="true" />
                   After • Reachwave
                 </span>
                 <span className="rounded-full border border-black bg-[#4da2ff] px-3 py-1 text-[11px] font-extrabold text-black">

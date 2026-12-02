@@ -2,7 +2,7 @@
 
 import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
-import { ArrowRight, Check, Lock, Play, Send, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, Check, Gauge, Lock, Play, Send, ShieldCheck } from "lucide-react";
 import styles from "../app/page.module.css";
 import { ScrollReveal } from "./ReachwaveScrollMotion";
 import creatorDmPhoto from "../public/images/creators/creator-dm.jpg";
@@ -59,7 +59,7 @@ export function ReachwaveFeaturesBento() {
           {/* Top latency pill */}
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-black bg-[#55db9c] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.04em] text-black uppercase">
-              <Zap className="h-3 w-3" aria-hidden="true" />
+              <Gauge className="h-3 w-3" aria-hidden="true" />
               0.3s
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/75 px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] text-white uppercase backdrop-blur-xs">
@@ -186,27 +186,27 @@ export function ReachwaveFeaturesBento() {
 
         {/* 3. No Double DMs — Visual Lock Funnel (White Card) */}
         <ScrollReveal delay={0.14}>
-          <article className="flex flex-col justify-between gap-4 rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
-          <div className="flex items-center justify-between gap-2 rounded-[20px] border border-black bg-[#f7f9fc] p-3 sm:px-4">
-            <div className="rounded-xl border border-black bg-white px-3 py-2 text-center">
-              <p className="text-[15px] font-extrabold leading-none">2x</p>
-              <p className="mt-1 text-[10px] font-bold tracking-[0.04em] text-black/60 uppercase">
+          <article className="flex flex-col justify-between gap-4 overflow-hidden rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-[20px] border border-black bg-[#f7f9fc] p-2.5 sm:flex-nowrap sm:justify-between sm:gap-2 sm:px-4 sm:py-3">
+            <div className="shrink-0 rounded-xl border border-black bg-white px-2.5 py-1.5 text-center sm:px-3 sm:py-2">
+              <p className="text-[13px] font-extrabold leading-none sm:text-[15px]">2x</p>
+              <p className="mt-1 text-[9px] font-bold tracking-[0.04em] text-black/60 uppercase sm:text-[10px]">
                 Comments
               </p>
             </div>
 
-            <ArrowRight className="h-4 w-4 shrink-0 text-black/50" aria-hidden="true" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-black/50 sm:h-4 sm:w-4" aria-hidden="true" />
 
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#ffd731] px-3.5 py-2 text-[11px] font-extrabold tracking-[0.04em] uppercase">
-              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black bg-[#ffd731] px-2.5 py-1.5 text-[10px] font-extrabold tracking-[0.03em] uppercase whitespace-nowrap sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-[11px] sm:tracking-[0.04em]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
               Atomic Lock
             </div>
 
-            <ArrowRight className="h-4 w-4 shrink-0 text-black/50" aria-hidden="true" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-black/50 sm:h-4 sm:w-4" aria-hidden="true" />
 
-            <div className="rounded-xl border border-black bg-[#55db9c] px-3 py-2 text-center">
-              <p className="text-[15px] font-extrabold leading-none">1x</p>
-              <p className="mt-1 text-[10px] font-bold tracking-[0.04em] text-black uppercase">
+            <div className="shrink-0 rounded-xl border border-black bg-[#55db9c] px-2.5 py-1.5 text-center sm:px-3 sm:py-2">
+              <p className="text-[13px] font-extrabold leading-none sm:text-[15px]">1x</p>
+              <p className="mt-1 text-[9px] font-bold tracking-[0.04em] text-black uppercase whitespace-nowrap sm:text-[10px]">
                 DM Sent
               </p>
             </div>

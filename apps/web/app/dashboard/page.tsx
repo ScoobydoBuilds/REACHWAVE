@@ -10,10 +10,9 @@ import {
   Plus,
   Send,
   Workflow,
-  Zap,
 } from "lucide-react";
 import { useMemo } from "react";
-import { InstagramMark } from "../../components/ReachwaveVisuals";
+import { InstagramMark, ReachwaveLogoMark } from "../../components/ReachwaveVisuals";
 import { useDashboardData } from "../../components/dashboard/DashboardDataContext";
 import type { ExecutionStatus } from "../../lib/api";
 
@@ -57,8 +56,8 @@ export default function DashboardOverviewPage() {
       {/* Welcome Banner */}
       <section className="flex flex-col justify-between gap-4 rounded-[26px] border border-black/15 bg-gradient-to-br from-[#dceeff] via-[#eef6ff] to-white p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 py-1 text-[11px] font-bold tracking-wide text-black/75 uppercase">
-            <Zap className="h-3 w-3 text-[#175fd9]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-white py-1 pr-3 pl-1.5 text-[11px] font-bold tracking-wide text-black/75 uppercase">
+            <ReachwaveLogoMark size={18} />
             Creator Workspace
           </span>
           <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-black sm:text-3xl">
