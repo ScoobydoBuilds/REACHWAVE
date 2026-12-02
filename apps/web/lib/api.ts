@@ -108,6 +108,7 @@ export interface ActivityExecution {
   instagramAccountId: string | null;
   commentId: string;
   commenterId: string;
+  commenterUsername?: string | null;
   status: ExecutionStatus;
   skipReason: string | null;
   messageId: string | null;

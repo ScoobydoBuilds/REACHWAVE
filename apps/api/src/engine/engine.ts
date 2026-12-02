@@ -124,6 +124,7 @@ export async function processCommentAutomation(
       await historyStore.recordExecution({
         commentId: normalizedComment.commentId,
         commenterId: normalizedComment.commenterId,
+        commenterUsername: normalizedComment.commenterUsername,
         ruleId: winningRule.id,
         executedAt: now,
       });

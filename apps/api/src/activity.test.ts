@@ -131,6 +131,7 @@ describe("Automation Activity REST API (/api/activity)", () => {
           instagramAccountId: igAccountA2Id,
           commentId: `c_a2_1_${testSuffix}`,
           commenterId: "commenter_3",
+          commenterUsername: "rahul_dev",
           status: "SUCCESS",
           messageId: "msg_2",
           executedAt: new Date(baseTime - 1000),
@@ -228,6 +229,7 @@ describe("Automation Activity REST API (/api/activity)", () => {
     });
     assert.equal(body.byRule[ruleBId], undefined);
     assert.equal(body.data[0].commentId, `c_a2_1_${testSuffix}`);
+    assert.equal(body.data[0].commenterUsername, "rahul_dev");
     assert.equal(body.data[0].automationRule.name, "Rule Two");
   });
 

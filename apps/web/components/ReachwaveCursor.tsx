@@ -20,6 +20,9 @@ export function ReachwaveCursor() {
   const useNativeCursor = Boolean(
     pathname &&
       (pathname.startsWith("/dashboard") ||
+        pathname.startsWith("/docs") ||
+        pathname.startsWith("/privacy") ||
+        pathname.startsWith("/terms") ||
         pathname.startsWith("/sign-in") ||
         pathname.startsWith("/sign-up") ||
         pathname.startsWith("/sso-callback")),

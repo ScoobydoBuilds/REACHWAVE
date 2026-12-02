@@ -60,6 +60,7 @@ export class ActivityService {
           instagramAccountId: true,
           commentId: true,
           commenterId: true,
+          commenterUsername: true,
           status: true,
           skipReason: true,
           messageId: true,

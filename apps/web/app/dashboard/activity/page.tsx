@@ -247,7 +247,7 @@ export default function ActivityPage() {
       {/* Activity Table Container */}
       <section className="overflow-hidden rounded-[26px] border border-black/10 bg-white shadow-xs">
         <div className="hidden grid-cols-[1.4fr_1.1fr_0.9fr_1fr] gap-4 border-b border-black/10 bg-[#f7faff] px-6 py-3.5 text-[11px] font-bold tracking-wider text-black/55 uppercase md:grid">
-          <span>Comment Reference</span>
+          <span>Commenter</span>
           <span>Automation Rule</span>
           <span>Timestamp</span>
           <span>Delivery Status</span>
@@ -336,12 +336,20 @@ export default function ActivityPage() {
                   <div className="min-w-0">
                     <p
                       className="truncate text-sm font-bold text-black"
-                      title={item.commentId}
+                      title={
+                        item.commenterUsername
+                          ? `@${item.commenterUsername.replace(/^@/, "")}`
+                          : item.commentId
+                      }
                     >
-                      Comment #{item.commentId.slice(-10)}
+                      {item.commenterUsername
+                        ? `@${item.commenterUsername.replace(/^@/, "")}`
+                        : `Comment #${item.commentId.slice(-10)}`}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-black/55">
-                      Commenter ID: {item.commenterId}
+                      {item.commenterUsername
+                        ? `Comment #${item.commentId.slice(-10)}`
+                        : `Commenter ID: ${item.commenterId}`}
                     </p>
                   </div>
 

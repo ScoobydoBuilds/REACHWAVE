@@ -12,10 +12,13 @@ import { Suspense } from "react";
 export function AppHeader() {
   const pathname = usePathname();
 
-  // Homepage, Reachwave Dashboard, and split-screen Auth pages render custom navigation shells
+  // Homepage, Reachwave Dashboard, Legal pages, and split-screen Auth pages render custom navigation shells
   if (
     pathname === "/" ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/docs") ||
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/terms") ||
     pathname.startsWith("/sign-in") ||
     pathname.startsWith("/sign-up") ||
     pathname.startsWith("/sso-callback")

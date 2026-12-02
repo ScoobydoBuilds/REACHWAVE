@@ -110,6 +110,7 @@ model AutomationExecution {
 
   commentId          String
   commenterId        String
+  commenterUsername  String?
   status             ExecutionStatus  @default(ELIGIBLE)
   skipReason         String?
   messageId          String?

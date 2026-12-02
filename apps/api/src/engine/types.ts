@@ -121,6 +121,7 @@ export interface EngineSelectionResult {
 export interface ExecutionRecord {
   commentId: string;
   commenterId: string;
+  commenterUsername?: string;
   ruleId: string;
   executedAt: Date;
 }

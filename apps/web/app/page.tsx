@@ -471,6 +471,15 @@ export default function HomePage() {
                   <a href="#faq" className="transition-colors hover:text-black">
                     FAQ
                   </a>
+                  <Link href="/docs" className="transition-colors hover:text-black">
+                    Docs
+                  </Link>
+                  <Link href="/privacy" className="transition-colors hover:text-black">
+                    Privacy
+                  </Link>
+                  <Link href="/terms" className="transition-colors hover:text-black">
+                    Terms
+                  </Link>
                 </nav>
 
                 <Link href="/" className={styles.brandGroup}>

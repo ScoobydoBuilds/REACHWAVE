@@ -343,9 +343,11 @@ export default function DashboardOverviewPage() {
                         {item.automationRule?.name || "Automation Rule"}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-black/55">
-                        {item.automationRule?.instagramAccount?.username
-                          ? `@${item.automationRule.instagramAccount.username} · `
-                          : ""}
+                        {item.commenterUsername
+                          ? `@${item.commenterUsername.replace(/^@/, "")} · `
+                          : item.automationRule?.instagramAccount?.username
+                            ? `@${item.automationRule.instagramAccount.username} · `
+                            : ""}
                         Comment #{item.commentId.slice(-8)} ·{" "}
                         {new Date(item.executedAt).toLocaleString()}
                       </p>

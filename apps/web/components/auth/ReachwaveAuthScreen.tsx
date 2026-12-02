@@ -285,7 +285,21 @@ export function ReachwaveAuthScreen({ mode }: ReachwaveAuthScreenProps) {
           {isSignUp && <div id="clerk-captcha" className="mt-4" />}
 
           <p className="mt-5 text-[12px] font-medium leading-relaxed text-black/55">
-            Secured by Google &amp; Clerk authentication.{" "}
+            By continuing, you agree to our{" "}
+            <Link
+              href="/terms"
+              className="font-bold text-black underline underline-offset-4 hover:text-[#175fd9]"
+            >
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/privacy"
+              className="font-bold text-black underline underline-offset-4 hover:text-[#175fd9]"
+            >
+              Privacy Policy
+            </Link>
+            .{" "}
             <Link
               href={isSignUp ? "/sign-in" : "/sign-up"}
               className="font-bold text-black underline underline-offset-4 hover:text-[#175fd9]"

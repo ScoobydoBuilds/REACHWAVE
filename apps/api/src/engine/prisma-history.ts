@@ -95,6 +95,7 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
         automationRuleId: record.ruleId,
         commentId: record.commentId,
         commenterId: record.commenterId,
+        commenterUsername: record.commenterUsername ?? null,
         executedAt: record.executedAt,
         status: "ELIGIBLE",
       },
@@ -102,6 +103,9 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
         status: "ELIGIBLE",
         executedAt: record.executedAt,
         skipReason: null,
+        ...(record.commenterUsername
+          ? { commenterUsername: record.commenterUsername }
+          : {}),
       },
     });
   }
