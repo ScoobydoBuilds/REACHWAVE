@@ -345,7 +345,7 @@ export function AutomationModal() {
           return;
         }
       } catch {
-        setFormError("Enter a valid CTA Destination URL (e.g. https://example.com).");
+        // setFormError("Enter a valid CTA Destination URL (e.g. https://example.com).");
         return;
       }
     }
