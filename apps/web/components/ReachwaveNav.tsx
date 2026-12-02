@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Show, UserButton } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { Suspense, useState } from "react";
 import { CUBE_TRIGGER_CLASS, CubeFlipLabel } from "./CubeFlipLabel";
 import { ReachwaveLogoMark } from "./ReachwaveVisuals";
@@ -47,30 +47,35 @@ export function ReachwaveNav() {
           </button>
         </div>
 
-        {/* Right: Clerk-aware Auth CTAs */}
+        {/* Right: Clerk-aware Auth CTAs (Login & Get Started always; signed-in clicks go straight to Dashboard) */}
         <div className={styles.navActions}>
-          <Suspense>
+          <Suspense
+            fallback={
+              <>
+                <Link
+                  href="/sign-in"
+                  className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
+                >
+                  <CubeFlipLabel label="Login" />
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
+                >
+                  <CubeFlipLabel label="Get Started" />
+                </Link>
+              </>
+            }
+          >
             <Show when="signed-out">
               <Link
-                href="/sign-in?redirect_url=%2Fdashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-              >
-                <CubeFlipLabel label="Dashboard" />
-              </Link>
-              <Link
                 href="/sign-in"
-                target="_blank"
-                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Login" />
               </Link>
               <Link
                 href="/sign-up"
-                target="_blank"
-                rel="noopener noreferrer"
                 className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
               >
                 <CubeFlipLabel label="Get Started" />
@@ -79,15 +84,16 @@ export function ReachwaveNav() {
             <Show when="signed-in">
               <Link
                 href="/dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
+                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
+              >
+                <CubeFlipLabel label="Login" />
+              </Link>
+              <Link
+                href="/dashboard"
                 className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
               >
-                <CubeFlipLabel label="Dashboard" />
+                <CubeFlipLabel label="Get Started" />
               </Link>
-              <div className={styles.clerkAvatarWrap}>
-                <UserButton />
-              </div>
             </Show>
           </Suspense>
         </div>
@@ -127,33 +133,34 @@ export function ReachwaveNav() {
           <Suspense>
             <Show when="signed-out">
               <Link
-                href="/sign-in?redirect_url=%2Fdashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
-                onClick={() => setMenuOpen(false)}
-              >
-                <CubeFlipLabel label="Dashboard" />
-              </Link>
-              <Link
                 href="/sign-in"
-                target="_blank"
-                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >
                 <CubeFlipLabel label="Login" />
               </Link>
+              <Link
+                href="/sign-up"
+                className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <CubeFlipLabel label="Get Started" />
+              </Link>
             </Show>
             <Show when="signed-in">
               <Link
                 href="/dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
                 className={`${styles.ghostPillBtn} ${CUBE_TRIGGER_CLASS}`}
                 onClick={() => setMenuOpen(false)}
               >
-                <CubeFlipLabel label="Dashboard" />
+                <CubeFlipLabel label="Login" />
+              </Link>
+              <Link
+                href="/dashboard"
+                className={`${styles.filledCtaBtn} ${CUBE_TRIGGER_CLASS}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <CubeFlipLabel label="Get Started" />
               </Link>
             </Show>
           </Suspense>

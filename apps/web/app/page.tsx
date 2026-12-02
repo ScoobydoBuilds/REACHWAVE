@@ -85,8 +85,6 @@ function ConnectInstagramLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-7 py-3.5 text-[15px]!`}
     >
       <CubeFlipLabel label="Connect" />
@@ -99,8 +97,6 @@ function StartForFreeLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
       className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS} gap-2 px-8 py-4 text-[15px]!`}
     >
       <CubeFlipLabel label="Start for Free" />
@@ -205,8 +201,6 @@ export default function HomePage() {
               fallback={
                 <Link
                   href="/sign-up"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Get Started Free" />
@@ -216,16 +210,12 @@ export default function HomePage() {
               <Show when="signed-out">
                 <Link
                   href="/sign-up"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Get Started Free" />
                 </Link>
                 <Link
                   href="/sign-in"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
                   <CubeFlipLabel label="Login" />
@@ -234,11 +224,15 @@ export default function HomePage() {
               <Show when="signed-in">
                 <Link
                   href="/dashboard"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
-                  <CubeFlipLabel label="Open Dashboard" />
+                  <CubeFlipLabel label="Get Started Free" />
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                >
+                  <CubeFlipLabel label="Login" />
                 </Link>
               </Show>
             </Suspense>
@@ -250,66 +244,44 @@ export default function HomePage() {
       <section id="how-it-works" className={styles.sheetBackdropSky}>
         <ScrollSheet className={`${styles.bandSheet} ${styles.bandWhite}`}>
           <ScrollParallax
-            fromY={-18}
+            fromY={0}
             toY={24}
-            className="pointer-events-none absolute inset-x-0 top-[14%] z-[1] h-[200px] sm:top-[18%] sm:h-[260px] lg:h-[340px]"
+            className="pointer-events-none absolute inset-x-0 top-[44%] z-[1] h-[200px] sm:top-[48%] sm:h-[260px] lg:h-[340px]"
           >
-            <ReachwaveBandWave variant="intro" className="top-0 opacity-85" />
+            <ReachwaveBandWave variant="intro" className="top-0 opacity-70" />
           </ScrollParallax>
-          <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24">
-            <ScrollReveal className="flex flex-col items-start text-left">
-              <h2 className={`${styles.displayText} text-[clamp(52px,8vw,112px)] leading-[0.82]`}>
-                FROM COMMENT
-                <br />
-                TO CONVERSATION.
-              </h2>
-
-              <p className="mt-5 max-w-[460px] text-[17px] font-medium leading-[1.45] tracking-[-0.01em] text-black/85 sm:text-[19px]">
-                Reachwave watches your Instagram comments in real time, matches
-                your keywords, and delivers private DMs automatically.
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Suspense
-                  fallback={
-                    <Link
-                      href="/sign-up"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Get Started" />
-                    </Link>
-                  }
-                >
-                  <Show when="signed-out">
-                    <Link
-                      href="/sign-up"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Get Started" />
-                    </Link>
-                  </Show>
-                  <Show when="signed-in">
-                    <Link
-                      href="/dashboard"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                    >
-                      <CubeFlipLabel label="Get Started" />
-                    </Link>
-                  </Show>
-                </Suspense>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.1}>
-              <HowItWorksShowcase />
-            </ScrollReveal>
-          </div>
+          <HowItWorksShowcase
+            headingClassName={styles.displayText}
+            ctaSlot={
+              <Suspense
+                fallback={
+                  <Link
+                    href="/sign-up"
+                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                  >
+                    <CubeFlipLabel label="Get Started" />
+                  </Link>
+                }
+              >
+                <Show when="signed-out">
+                  <Link
+                    href="/sign-up"
+                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                  >
+                    <CubeFlipLabel label="Get Started" />
+                  </Link>
+                </Show>
+                <Show when="signed-in">
+                  <Link
+                    href="/dashboard"
+                    className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
+                  >
+                    <CubeFlipLabel label="Get Started" />
+                  </Link>
+                </Show>
+              </Suspense>
+            }
+          />
         </ScrollSheet>
       </section>
 

@@ -11,17 +11,23 @@ const BlobCursor = dynamic(() => import("./BlobCursor"), {
 const CURSOR_ACTIVE_CLASS = "rw-custom-cursor";
 
 /**
- * Mounts the ReactBits Three.js BlobCursor across public pages on fine-pointer
- * desktop devices when motion is not reduced, and restores the native browser
- * cursor inside `/dashboard` routes.
+ * Mounts the ReactBits Three.js BlobCursor across public marketing pages on
+ * fine-pointer desktop devices when motion is not reduced, and restores the
+ * native browser cursor on `/dashboard`, `/sign-in`, `/sign-up`, and `/sso-callback`.
  */
 export function ReachwaveCursor() {
   const pathname = usePathname();
-  const isDashboard = pathname?.startsWith("/dashboard") ?? false;
+  const useNativeCursor = Boolean(
+    pathname &&
+      (pathname.startsWith("/dashboard") ||
+        pathname.startsWith("/sign-in") ||
+        pathname.startsWith("/sign-up") ||
+        pathname.startsWith("/sso-callback")),
+  );
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (isDashboard) {
+    if (useNativeCursor) {
       setEnabled(false);
       document.documentElement.classList.remove(CURSOR_ACTIVE_CLASS);
       return;
@@ -45,9 +51,9 @@ export function ReachwaveCursor() {
       motionQuery.removeEventListener("change", sync);
       document.documentElement.classList.remove(CURSOR_ACTIVE_CLASS);
     };
-  }, [isDashboard]);
+  }, [useNativeCursor]);
 
-  if (isDashboard || !enabled) return null;
+  if (useNativeCursor || !enabled) return null;
 
   return (
     <div

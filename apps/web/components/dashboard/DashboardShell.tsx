@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { UserButton, useUser } from "@clerk/nextjs";
+import { UserButton, useClerk, useUser } from "@clerk/nextjs";
 import {
   Activity,
   AlertCircle,
@@ -11,6 +11,7 @@ import {
   ChevronDown,
   HelpCircle,
   LayoutDashboard,
+  LogOut,
   Menu,
   Plus,
   RefreshCw,
@@ -82,6 +83,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoaded: isUserLoaded } = useUser();
+  const { signOut } = useClerk();
   const {
     accounts,
     automations,
@@ -103,6 +105,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [igMenuOpen, setIgMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    try {
+      setIsSigningOut(true);
+      await signOut({ redirectUrl: "/" });
+    } catch {
+      setIsSigningOut(false);
+    }
+  };
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const notifWrapRef = useRef<HTMLDivElement>(null);
@@ -330,8 +342,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom User Profile */}
-      <div className="mt-6 border-t border-black/10 pt-4">
+      {/* Bottom User Profile & Sign Out */}
+      <div className="mt-6 space-y-2 border-t border-black/10 pt-4">
         <div className="flex items-center gap-3 rounded-2xl border border-black/10 bg-[#f9fbff] px-3 py-2.5">
           <div className="shrink-0">
             <UserButton />
@@ -345,6 +357,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-black/15 bg-white px-3 py-2 text-xs font-bold text-black/75 transition-colors hover:border-[#fca5a5] hover:bg-[#fef2f2] hover:text-[#dc2626] disabled:opacity-60"
+        >
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          {isSigningOut ? "Signing out..." : "Log out"}
+        </button>
       </div>
     </div>
   );

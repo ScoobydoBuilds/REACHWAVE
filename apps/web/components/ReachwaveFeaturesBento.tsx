@@ -2,7 +2,7 @@
 
 import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
-import { ArrowRight, Check, Gauge, Lock, Play, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Clock, Gauge, Lock, Play, Send, ShieldCheck, UserX } from "lucide-react";
 import styles from "../app/page.module.css";
 import { ScrollReveal } from "./ReachwaveScrollMotion";
 import creatorDmPhoto from "../public/images/creators/creator-dm.jpg";
@@ -45,8 +45,8 @@ export function ReachwaveFeaturesBento() {
     <div className="relative z-[3] grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* 1. Instant DMs — Photo-First Dark Anchor Card (6 cols) */}
       <ScrollReveal delay={0} className="flex lg:col-span-6">
-        <article className="flex w-full flex-col justify-between gap-5 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
-        <div className="relative h-[300px] overflow-hidden rounded-[22px] border border-white/20 sm:h-[360px]">
+        <article className="flex w-full flex-col justify-between gap-4 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
+        <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-[22px] border border-white/20 sm:min-h-[380px]">
           <Image
             src={creatorDmPhoto}
             alt="Creator smiling while checking automated Instagram replies on her phone"
@@ -78,6 +78,28 @@ export function ReachwaveFeaturesBento() {
               <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>DM Sent &rarr; Creator Kit</span>
             </div>
+          </div>
+        </div>
+
+        {/* Compact Speed & Delivery Highlights */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
+            <p className="text-[10px] font-bold tracking-[0.04em] text-[#55db9c] uppercase">
+              Speed
+            </p>
+            <p className="mt-0.5 text-[12px] font-extrabold text-white">~0.3s Trigger</p>
+          </div>
+          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
+            <p className="text-[10px] font-bold tracking-[0.04em] text-[#93c5fd] uppercase">
+              Action CTA
+            </p>
+            <p className="mt-0.5 text-[12px] font-extrabold text-white">Text + Link Button</p>
+          </div>
+          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
+            <p className="text-[10px] font-bold tracking-[0.04em] text-[#ffd731] uppercase">
+              Thread
+            </p>
+            <p className="mt-0.5 text-[12px] font-extrabold text-white">Optional Public Reply</p>
           </div>
         </div>
 
@@ -184,7 +206,7 @@ export function ReachwaveFeaturesBento() {
           </article>
         </ScrollReveal>
 
-        {/* 3. No Double DMs — Visual Lock Funnel (White Card) */}
+        {/* 3. No Double DMs — Visual Lock Funnel + Clear Safeguard Breakdown (White Card) */}
         <ScrollReveal delay={0.14}>
           <article className="flex flex-col justify-between gap-4 overflow-hidden rounded-[30px] border border-black bg-white p-5 text-black transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
           <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-[20px] border border-black bg-[#f7f9fc] p-2.5 sm:flex-nowrap sm:justify-between sm:gap-2 sm:px-4 sm:py-3">
@@ -212,23 +234,44 @@ export function ReachwaveFeaturesBento() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h3 className={`${styles.displayText} text-[40px] leading-[0.84] sm:text-[46px]`}>
-                NO DOUBLE DMs
-              </h3>
-              <p className="mt-1.5 text-[15px] font-medium text-black/85">
-                One reply per comment, every time.
+          <div>
+            <h3 className={`${styles.displayText} text-[40px] leading-[0.84] sm:text-[46px]`}>
+              NO DOUBLE DMs
+            </h3>
+            <p className="mt-1.5 text-[14px] font-medium text-black/75">
+              Built-in spam protection so you never accidentally message someone twice.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-black/15 bg-[#f7f9fc] px-3 py-2">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#ffd731] text-black">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              </span>
+              <p className="text-[12px] leading-snug font-medium text-black/80">
+                <strong className="font-extrabold text-black">Atomic Lock:</strong> If Meta retries a
+                comment or two rules match, only 1 DM is sent.
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full border border-black bg-[#e9ccff] px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] uppercase">
-                24h Cooldown
+            <div className="flex items-start gap-2.5 rounded-2xl border border-black/15 bg-[#f7f9fc] px-3 py-2">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#e9ccff] text-black">
+                <Clock className="h-3 w-3" aria-hidden="true" />
               </span>
-              <span className="rounded-full border border-black bg-[#f3f3f3] px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] uppercase">
-                Self-Skip
+              <p className="text-[12px] leading-snug font-medium text-black/80">
+                <strong className="font-extrabold text-black">User Cooldown (e.g. 24h):</strong>{" "}
+                Skips repeat comments from the same person until your cooldown expires.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-2xl border border-black/15 bg-[#f7f9fc] px-3 py-2">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#dceeff] text-black">
+                <UserX className="h-3 w-3" aria-hidden="true" />
               </span>
+              <p className="text-[12px] leading-snug font-medium text-black/80">
+                <strong className="font-extrabold text-black">Self-Skip:</strong> Ignores comments
+                from your own account so you never DM yourself.
+              </p>
             </div>
           </div>
           </article>

@@ -27,7 +27,6 @@ export interface HorizontalWavePaths {
   accentBevelPath: string;
   accentBodyPath: string;
   accentHairlinePath: string;
-  braidSplitX: number;
   direction: "ltr" | "rtl";
 }
 
@@ -328,16 +327,10 @@ export function generateHorizontalWavePaths(
     (s) => upperOffset(s) * 0.78,
   );
 
-  // Companion slender overlapping strand weaving under -> over across the widest separation gap
-  let bestSplitX = 720;
-  let maxSeparation = -1;
+  // Continuous companion slender ribbon gliding smoothly behind the main wave
   const accentSamples: SpineSample[] = samples.map((s) => {
     const phase = Math.sin(s.t * Math.PI * preset.accentCycles + 0.55);
     const offset = phase * preset.accentAmp;
-    if (s.t >= 0.32 && s.t <= 0.68 && Math.abs(phase) > maxSeparation) {
-      maxSeparation = Math.abs(phase);
-      bestSplitX = s.x;
-    }
     return {
       ...s,
       x: s.x + s.nx * offset,
@@ -385,7 +378,6 @@ export function generateHorizontalWavePaths(
     accentBevelPath,
     accentBodyPath,
     accentHairlinePath,
-    braidSplitX: bestSplitX,
     direction: preset.direction,
   };
 }

@@ -1,783 +1,578 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "framer-motion";
-import {
+  Activity,
   Check,
-  Heart,
+  CheckCircle2,
+  Film,
+  Link2,
   MessageCircle,
   Pause,
   Play,
-  RotateCcw,
   Send,
   Sparkles,
 } from "lucide-react";
-import { CUBE_TRIGGER_CLASS, CubeFlipLabel } from "./CubeFlipLabel";
-import { StickerCheck, StickerCommentBubble, StickerKeywordTag } from "./ReachwaveVisuals";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { InstagramMark, ReachwaveLogoMark } from "./ReachwaveVisuals";
 
-interface FeedComment {
-  id: string;
-  user: string;
-  avatarBg: string;
-  text: string;
-  keyword?: string;
-  suffix?: string;
-  time: string;
-  isMatch?: boolean;
+interface StepSpec {
+  id: number;
+  num: string;
+  title: string;
+  subtitle: string;
+  badge: string;
 }
 
-interface RuleMatchResult {
-  commentText: string;
-  matchedKeyword: string | null;
-  dmReply: string;
-  dmUrlLabel: string;
-}
-
-const DEFAULT_COMMENTS: FeedComment[] = [
+const STEPS: StepSpec[] = [
   {
-    id: "c1",
-    user: "@sam.visuals",
-    avatarBg: "#e9ccff",
-    text: "The pacing and transitions in this reel are clean!",
-    time: "14s",
+    id: 0,
+    num: "01",
+    title: "Connect your Instagram",
+    subtitle: "Authorize your Creator or Business account in one click.",
+    badge: "Meta Official OAuth",
   },
   {
-    id: "c2",
-    user: "@nina.builds",
-    avatarBg: "#ffd731",
-    text: "What tool sends your replies automatically?",
-    time: "9s",
+    id: 1,
+    num: "02",
+    title: "Pick a post or reel",
+    subtitle: "Choose one specific Reel or apply it across all posts.",
+    badge: "Post Selector",
   },
   {
-    id: "c3",
-    user: "@aria.creates",
-    avatarBg: "#55db9c",
-    text: "Drop the ",
-    keyword: "LINK",
-    suffix: " please!!",
-    time: "2s",
-    isMatch: true,
+    id: 2,
+    num: "03",
+    title: "Write your DM or use preset + link",
+    subtitle: "Type a custom short DM or keep our preset—just paste your link.",
+    badge: "DM Message & Link",
   },
   {
-    id: "c4",
-    user: "@kyle.motion",
-    avatarBg: "#4da2ff",
-    text: "Saving this workflow for tomorrow's product drop.",
-    time: "1s",
+    id: 3,
+    num: "04",
+    title: "Users comment your keyword",
+    subtitle: "Viewers comment your trigger word on your post or Reel.",
+    badge: "Live Detection",
   },
   {
-    id: "c5",
-    user: "@tara.studio",
-    avatarBg: "#e9ccff",
-    text: "Need this too! Just saw the story teaser.",
-    time: "now",
+    id: 4,
+    num: "05",
+    title: "DM sent to every matching user",
+    subtitle: "Every commenter receives your short link DM in under a second.",
+    badge: "Auto Delivery",
+  },
+  {
+    id: 5,
+    num: "06",
+    title: "See every sent DM in dashboard",
+    subtitle: "Track who received your DM and check delivery status live.",
+    badge: "Dashboard Activity",
   },
 ];
 
-const KEYWORD_RULES: { keyword: string; dmReply: string; dmUrlLabel: string }[] = [
-  {
-    keyword: "LINK",
-    dmReply: "Hey! Here's your early-access link → ",
-    dmUrlLabel: "reachwave.io/guide",
-  },
-  {
-    keyword: "PRICE",
-    dmReply: "Just sent our Creator Pro pricing + 20% launch code → ",
-    dmUrlLabel: "reachwave.io/pricing",
-  },
-  {
-    keyword: "GUIDE",
-    dmReply: "Grab the full comment-to-DM setup PDF here → ",
-    dmUrlLabel: "reachwave.io/playbook",
-  },
+const RECIPIENTS = [
+  { handle: "@rahul_dev", comment: "Send LINK please!", bg: "#dceeff", time: "2s ago", speed: "0.24s" },
+  { handle: "@aria.creates", comment: "LINK!", bg: "#ffd731", time: "5s ago", speed: "0.28s" },
+  { handle: "@kyle.motion", comment: "Drop the link 🙌", bg: "#d3f9e7", time: "9s ago", speed: "0.31s" },
 ];
 
-const STAGE_ITEMS = [
-  { label: "Post live", progress: 0.08 },
-  { label: "Scrolling", progress: 0.27 },
-  { label: "Keyword match", progress: 0.44 },
-  { label: "DM triggered", progress: 0.59 },
-  { label: "Delivered", progress: 0.78 },
+const SAMPLE_REELS = [
+  { id: "r1", label: "Edit Breakdown", color: "from-[#ffeaa7] to-[#ffd731]", selected: false },
+  { id: "r2", label: "Free Presets", color: "from-[#dceeff] to-[#4da2ff]", selected: true },
+  { id: "r3", label: "Desk Setup", color: "from-[#e9ccff] to-[#c490ff]", selected: false },
 ];
 
-const QUICK_PROMPTS = [
-  { label: "LINK", comment: "Send me the LINK please!" },
-  { label: "PRICE", comment: "What's the PRICE for Pro?" },
-  { label: "GUIDE", comment: "Drop the creator GUIDE!" },
-  { label: "No match", comment: "Love this edit!" },
-];
-
-const CYCLE_DURATION_MS = 10500;
-
-function evaluateComment(raw: string): RuleMatchResult {
-  const upper = raw.toUpperCase();
-  const matched = KEYWORD_RULES.find((rule) =>
-    new RegExp(`\\b${rule.keyword}\\b`, "i").test(upper) || upper.includes(rule.keyword),
-  );
-  if (matched) {
-    return {
-      commentText: raw,
-      matchedKeyword: matched.keyword,
-      dmReply: matched.dmReply,
-      dmUrlLabel: matched.dmUrlLabel,
-    };
-  }
-  return {
-    commentText: raw,
-    matchedKeyword: null,
-    dmReply: "No rule triggered — skipped to keep your inbox spam-free.",
-    dmUrlLabel: "Cooldown & keyword safe",
-  };
+interface HowItWorksShowcaseProps {
+  headingClassName?: string;
+  ctaSlot: ReactNode;
 }
 
-function renderHighlightedComment(text: string, keyword: string | null) {
-  if (!keyword) return text;
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const idx = text.search(new RegExp(escaped, "i"));
-  if (idx < 0) return text;
-  const before = text.slice(0, idx);
-  const hit = text.slice(idx, idx + keyword.length);
-  const after = text.slice(idx + keyword.length);
-  return (
-    <>
-      {before}
-      <span className="inline-flex items-center rounded-md border border-black bg-[#ffd731] px-1.5 py-0.5 text-[11px] font-extrabold tracking-wide text-black">
-        {hit}
-      </span>
-      {after}
-    </>
-  );
-}
+const DEFAULT_PRESET_MESSAGE = "Here's the link →";
 
-export function HowItWorksShowcase() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const prefersReducedMotion = useReducedMotion();
-
-  const [stageIndex, setStageIndex] = useState(prefersReducedMotion ? 4 : 0);
+export function HowItWorksShowcase({
+  headingClassName = "",
+  ctaSlot,
+}: HowItWorksShowcaseProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const [activeStep, setActiveStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
-  const [draftComment, setDraftComment] = useState("");
-  const [customTest, setCustomTest] = useState<RuleMatchResult | null>(null);
-
-  const progress = useMotionValue(prefersReducedMotion ? 0.78 : 0.12);
-  const elapsedRef = useRef(prefersReducedMotion ? CYCLE_DURATION_MS * 0.78 : 1200);
-
-  // Subtle mouse-only 3D tilt parallax (zero touch listeners on Android/mobile)
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const smoothPointerX = useSpring(pointerX, { stiffness: 120, damping: 20, mass: 0.4 });
-  const smoothPointerY = useSpring(pointerY, { stiffness: 120, damping: 20, mass: 0.4 });
-
-  const phoneRotateY = useTransform(
-    [progress, smoothPointerX],
-    ([p, px]) => -10 + Math.sin((p as number) * Math.PI * 2) * 3.0 + (px as number) * 5.5,
-  );
-  const phoneRotateX = useTransform(
-    [progress, smoothPointerY],
-    ([p, py]) => 6.2 + Math.cos((p as number) * Math.PI * 2) * 1.8 - (py as number) * 4.5,
-  );
-  const phoneRotateZ = useTransform(
-    progress,
-    [0, 0.45, 0.72, 1],
-    [-1.4, -0.4, 0.6, -1.4],
-  );
-  const phoneScale = useTransform(
-    progress,
-    [0, 0.08, 0.5, 0.85, 1],
-    [0.95, 1, 1.025, 1.01, 0.95],
-  );
-  const phoneEntryY = useTransform(progress, [0, 0.1, 0.92, 1], [14, 0, 0, 8]);
-
-  // Continuous vertical feed scroll
-  const feedScrollY = useTransform(
-    progress,
-    [0, 0.12, 0.38, 0.56, 0.86, 0.96, 1],
-    [0, -28, -168, -214, -248, -264, 0],
-  );
-
-  // Z-layered parallax popouts
-  const keywordPillOpacity = useTransform(progress, [0.34, 0.42, 0.86, 0.93], [0, 1, 1, 0]);
-  const keywordPillScale = useTransform(progress, [0.34, 0.43, 0.86, 0.93], [0.85, 1, 1, 0.9]);
-  const keywordPillX = useTransform(smoothPointerX, (px) => px * 10);
-
-  const dmOpacity = useTransform(progress, [0.46, 0.55, 0.88, 0.95], [0, 1, 1, 0]);
-  const dmY = useTransform(progress, [0.46, 0.57, 0.88, 0.95], [28, 0, 0, 14]);
-  const dmX = useTransform([progress, smoothPointerX], ([p, px]) => {
-    const enter = (p as number) < 0.56 ? (0.56 - (p as number)) * -180 : 0;
-    return Math.max(-24, Math.min(20, enter)) + (px as number) * 14;
-  });
-  const dmScale = useTransform(progress, [0.46, 0.57, 0.88, 0.95], [0.86, 1, 1, 0.92]);
-
-  const deliveredOpacity = useTransform(progress, [0.62, 0.70, 0.88, 0.95], [0, 1, 1, 0]);
-  const deliveredScale = useTransform(progress, [0.62, 0.71, 0.88, 0.95], [0.8, 1, 1, 0.9]);
-
-  const matchHighlightOpacity = useTransform(progress, [0.36, 0.44, 0.88, 0.95], [0, 1, 1, 0]);
+  const [demoMessage, setDemoMessage] = useState(DEFAULT_PRESET_MESSAGE);
+  const [demoLink, setDemoLink] = useState("reachwave.io/presets");
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const root = containerRef.current;
-    if (!root || prefersReducedMotion || !isPlaying) {
-      return;
-    }
+    if (prefersReducedMotion || !isPlaying) return;
 
-    let rafId = 0;
-    let isInView = true;
-    let isVisible = document.visibilityState !== "hidden";
-    let lastNow = performance.now();
-    let lastStage = -1;
+    const timer = window.setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % STEPS.length);
+    }, 3600);
 
-    const tick = (now: number) => {
-      rafId = 0;
-      if (!isInView || !isVisible) return;
+    return () => window.clearInterval(timer);
+  }, [isPlaying, prefersReducedMotion]);
 
-      const dt = Math.min(now - lastNow, 50);
-      lastNow = now;
-      elapsedRef.current = (elapsedRef.current + dt) % CYCLE_DURATION_MS;
+  const currentStep = STEPS[activeStep] ?? STEPS[0]!;
+  const cleanMessage = demoMessage.trim() || DEFAULT_PRESET_MESSAGE;
+  const cleanLink = demoLink.trim() || "reachwave.io/presets";
 
-      const p = elapsedRef.current / CYCLE_DURATION_MS;
-      progress.set(p);
-
-      const nextStage =
-        p < 0.16 ? 0 : p < 0.36 ? 1 : p < 0.52 ? 2 : p < 0.68 ? 3 : 4;
-      if (nextStage !== lastStage) {
-        lastStage = nextStage;
-        setStageIndex(nextStage);
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    const ensureLoop = () => {
-      if (!rafId && isInView && isVisible) {
-        lastNow = performance.now();
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    const stopLoop = () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isInView = Boolean(entry?.isIntersecting);
-        if (isInView) ensureLoop();
-        else stopLoop();
-      },
-      { threshold: 0.05 },
-    );
-    observer.observe(root);
-
-    const onVisibility = () => {
-      isVisible = document.visibilityState !== "hidden";
-      if (isVisible) ensureLoop();
-      else stopLoop();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    ensureLoop();
-
-    return () => {
-      stopLoop();
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [isPlaying, prefersReducedMotion, progress]);
-
-  const jumpToStage = (idx: number) => {
-    const target = STAGE_ITEMS[idx];
-    if (!target) return;
+  const handleSelectStep = (idx: number) => {
+    setActiveStep(idx);
     setIsPlaying(false);
-    setStageIndex(idx);
-    elapsedRef.current = target.progress * CYCLE_DURATION_MS;
-    if (prefersReducedMotion) {
-      progress.set(target.progress);
-    } else {
-      animate(progress, target.progress, { duration: 0.45, ease: [0.22, 1, 0.36, 1] });
-    }
   };
-
-  const runLiveCommentTest = (rawText: string) => {
-    const trimmed = rawText.trim();
-    if (!trimmed) return;
-    const evaluation = evaluateComment(trimmed);
-    setCustomTest(evaluation);
-    setDraftComment("");
-    setIsPlaying(false);
-
-    // Animate directly to keyword match or DM delivery view depending on rule match
-    const targetP = evaluation.matchedKeyword ? 0.78 : 0.44;
-    const nextIdx = evaluation.matchedKeyword ? 4 : 2;
-    setStageIndex(nextIdx);
-    elapsedRef.current = targetP * CYCLE_DURATION_MS;
-
-    if (prefersReducedMotion) {
-      progress.set(targetP);
-    } else {
-      animate(progress, targetP, { duration: 0.55, ease: [0.22, 1, 0.36, 1] });
-    }
-  };
-
-  const resetToAutoLoop = () => {
-    setCustomTest(null);
-    setDraftComment("");
-    if (!prefersReducedMotion) {
-      elapsedRef.current = 1200;
-      setStageIndex(0);
-      setIsPlaying(true);
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion || e.pointerType !== "mouse") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1;
-    pointerX.set(nx);
-    pointerY.set(ny);
-  };
-
-  const handlePointerLeave = () => {
-    pointerX.set(0);
-    pointerY.set(0);
-  };
-
-  const activeKeyword = customTest
-    ? customTest.matchedKeyword ?? "NO MATCH"
-    : "LINK";
-  const activeComments: FeedComment[] = customTest
-    ? DEFAULT_COMMENTS.map((c) =>
-        c.id === "c3"
-          ? {
-              ...c,
-              user: "@you",
-              text: customTest.commentText,
-              keyword: undefined,
-              suffix: undefined,
-              time: "just now",
-              isMatch: Boolean(customTest.matchedKeyword),
-            }
-          : c,
-      )
-    : DEFAULT_COMMENTS;
 
   return (
     <div
       ref={containerRef}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      className="relative mx-auto flex w-full max-w-[540px] flex-col items-center lg:mr-0 lg:ml-auto"
+      className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24"
     >
-      {/* 3D Perspective Stage */}
-      <div className="relative flex w-full items-center justify-center py-4 sm:py-5 [perspective:1200px]">
-        {/* Decorative floating depth stickers around stage */}
-        <motion.div
-          style={
-            prefersReducedMotion
-              ? { z: 40, rotate: -8 }
-              : { x: keywordPillX, z: 40, rotate: -8 }
-          }
-          className="pointer-events-none absolute -top-2 left-2 z-20 hidden sm:block"
-        >
-          <StickerKeywordTag label={customTest?.matchedKeyword ? `#${customTest.matchedKeyword}` : "#LINK"} />
-        </motion.div>
+      {/* Left Column: Heading + 6 Interactive Steps + CTA */}
+      <div className="flex flex-col items-start text-left">
+        <h2 className={`${headingClassName} text-[clamp(48px,7.2vw,96px)] leading-[0.84]`}>
+          FROM COMMENT
+          <br />
+          TO CONVERSATION.
+        </h2>
 
-        <div className="pointer-events-none absolute -top-4 right-4 z-10 hidden md:block [transform:translateZ(20px)_rotate(9deg)]">
-          <StickerCommentBubble />
-        </div>
+        <p className="mt-4 max-w-[480px] text-[16px] font-medium leading-[1.45] tracking-[-0.01em] text-black/80 sm:text-[17px]">
+          Six simple steps from connecting your account to tracking every delivered DM.
+        </p>
 
-        {/* Main Floating 3D Instagram Device Frame */}
-        <motion.div
-          style={{
-            rotateY: prefersReducedMotion ? -6 : phoneRotateY,
-            rotateX: prefersReducedMotion ? 4 : phoneRotateX,
-            rotateZ: prefersReducedMotion ? -0.5 : phoneRotateZ,
-            scale: prefersReducedMotion ? 1 : phoneScale,
-            y: prefersReducedMotion ? 0 : phoneEntryY,
-            transformStyle: "preserve-3d",
-          }}
-          className="relative w-full max-w-[344px] sm:max-w-[384px]"
-        >
-          {/* Phone-only wrapper keeps the 3D black backing slab locked strictly to the phone frame */}
-          <div className="relative">
-            {/* Crisp 3D offset black backing slab */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 rounded-[32px] border border-black bg-black [transform:translate3d(10px,12px,-22px)] sm:[transform:translate3d(14px,16px,-26px)]"
-            />
-
-            {/* Primary Elevated Phone Card */}
-            <div className="relative overflow-hidden rounded-[32px] border-[1.5px] border-black bg-white">
-            {/* Instagram Post Header */}
-            <div className="relative z-10 flex items-center justify-between border-b border-black bg-white px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-black bg-[#4da2ff] text-xs font-extrabold text-white">
-                  rw
-                </div>
-                <div className="leading-tight">
-                  <div className="flex items-center gap-1 text-[12px] font-bold text-black">
-                    <span>creator.studio</span>
-                    <span
-                      className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black bg-[#4da2ff] text-[8px] text-white"
-                      aria-hidden="true"
-                    >
-                      ✓
-                    </span>
+        {/* 6 Interactive Steps */}
+        <ol className="mt-6 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+          {STEPS.map((step, idx) => {
+            const active = idx === activeStep;
+            return (
+              <li key={step.num}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectStep(idx)}
+                  aria-current={active ? "step" : undefined}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all ${
+                    active
+                      ? "border-black bg-[#dceeff] shadow-[3px_3px_0_#000]"
+                      : "border-black/15 bg-white/90 hover:border-black/40 hover:bg-[#f2f7ff]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black text-[11px] font-extrabold ${
+                      active ? "bg-black text-[#ffd731]" : "bg-[#f4f8ff] text-black"
+                    }`}
+                  >
+                    {step.num}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-extrabold text-black sm:text-[14px]">
+                      {step.title}
+                    </p>
+                    <p className="truncate text-[11px] font-medium text-black/65">
+                      {step.subtitle}
+                    </p>
                   </div>
-                  <p className="text-[10px] font-medium text-black/60">
-                    Instagram Reel &bull; Interactive demo
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-full border border-black bg-[#dceeff] px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase text-black">
-                LIVE
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">{ctaSlot}</div>
+      </div>
+
+      {/* Right Column: Synced Live Step Preview Stage */}
+      <div className="w-full max-w-[580px] justify-self-center lg:justify-self-end">
+        <div className="overflow-hidden rounded-[28px] border-[1.5px] border-black bg-[#f4f8ff] shadow-[7px_8px_0_#000]">
+          {/* Stage Top Bar */}
+          <div className="flex items-center justify-between gap-2 border-b border-black bg-white px-4 py-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-6 items-center rounded-full border border-black bg-[#ffd731] px-2.5 text-[10px] font-extrabold tracking-wider text-black uppercase">
+                Step {currentStep.num} / 06
+              </span>
+              <span className="truncate text-xs font-extrabold text-black">
+                {currentStep.badge}
               </span>
             </div>
 
-            {/* Continuously Scrolling Post + Comment Feed Viewport */}
-            <div className="relative h-[320px] overflow-hidden bg-white sm:h-[360px]">
-              <motion.div
-                style={{ y: feedScrollY }}
-                className="will-change-transform px-3.5 pt-3 pb-10"
-              >
-                {/* IG Reel Post Media Card */}
-                <div className="relative overflow-hidden rounded-[20px] border border-black bg-[#dceeff] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-black bg-[#ffd731] px-2.5 py-0.5 text-[10px] font-bold uppercase text-black">
-                      <Play className="h-2.5 w-2.5 fill-black" /> REEL
-                    </span>
-                    <span className="rounded-full border border-black bg-white px-2.5 py-0.5 text-[10px] font-bold text-black">
-                      Comment LINK / PRICE
-                    </span>
-                  </div>
-
-                  <div className="my-3.5 rounded-2xl border border-black bg-white p-3.5">
-                    <p className="font-[var(--font-lateral)] text-[25px] font-extrabold uppercase leading-[0.88] text-black sm:text-[28px]">
-                      MY CREATOR STACK + FREE GUIDE
-                    </p>
-                    <p className="mt-1.5 text-[11px] font-medium text-black/70">
-                      Drop a comment below — Reachwave replies in under a second.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between text-black">
-                    <div className="flex items-center gap-3 text-[11px] font-bold">
-                      <span className="inline-flex items-center gap-1">
-                        <Heart className="h-3.5 w-3.5 fill-[#fb4903] text-black" /> 4.8k
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MessageCircle className="h-3.5 w-3.5 text-black" /> 312
-                      </span>
-                      <Send className="h-3.5 w-3.5 text-black" />
-                    </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-black/70">
-                      Just now
-                    </span>
-                  </div>
-                </div>
-
-                {/* Live Comment Section Divider */}
-                <div className="mt-3.5 mb-2 flex items-center justify-between px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-black">
-                    Comments
-                  </span>
-                  <span className="text-[10px] font-semibold text-black/60">
-                    Real-time webhook stream
-                  </span>
-                </div>
-
-                {/* Scrolling Comments Stream */}
-                <div className="flex flex-col gap-2.5">
-                  {activeComments.map((item) => (
-                    <div
-                      key={item.id}
-                      className="relative rounded-2xl border border-black bg-white p-3 transition-colors"
-                    >
-                      {item.isMatch && (
-                        <motion.div
-                          style={{ opacity: matchHighlightOpacity }}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-[#175fd9] bg-[#dceeff]/75"
-                        />
-                      )}
-
-                      <div className="relative z-10 flex items-start gap-2.5">
-                        <div
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black text-[10px] font-extrabold text-black"
-                          style={{ backgroundColor: item.avatarBg }}
-                        >
-                          {item.user.slice(1, 3).toUpperCase()}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-bold text-black">
-                              {item.user}
-                            </span>
-                            <span className="text-[10px] font-medium text-black/55">
-                              {item.time}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[12px] font-medium leading-snug text-black">
-                            {customTest && item.id === "c3" ? (
-                              renderHighlightedComment(
-                                customTest.commentText,
-                                customTest.matchedKeyword,
-                              )
-                            ) : (
-                              <>
-                                {item.text}
-                                {item.keyword && (
-                                  <span className="inline-flex items-center rounded-md border border-black bg-[#ffd731] px-1.5 py-0.5 text-[11px] font-extrabold tracking-wide text-black">
-                                    {item.keyword}
-                                  </span>
-                                )}
-                                {item.suffix}
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent"
-              />
-            </div>
-
-            {/* Interactive Comment Input Box inside Phone Frame */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                runLiveCommentTest(draftComment);
-              }}
-              className="relative z-10 flex items-center gap-2 border-t border-black bg-[#dceeff] px-3 py-2.5"
-            >
-              <input
-                type="text"
-                value={draftComment}
-                onChange={(e) => setDraftComment(e.target.value)}
-                placeholder='Type a comment (e.g. "Send LINK")...'
-                aria-label="Test comment automation"
-                className="min-w-0 flex-1 rounded-full border border-black bg-white px-3 py-1.5 text-[11px] font-medium text-black placeholder:text-black/50 focus:outline-none"
-              />
+            {!prefersReducedMotion && (
               <button
-                type="submit"
-                className={`${CUBE_TRIGGER_CLASS} shrink-0 cursor-pointer rounded-full border border-black bg-black px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white [--cube-top-color:#7ee8ff]`}
+                type="button"
+                onClick={() => setIsPlaying((prev) => !prev)}
+                aria-label={isPlaying ? "Pause step tour" : "Play step tour"}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-black/20 bg-[#f4f8ff] px-2.5 text-[11px] font-bold text-black transition-colors hover:border-black hover:bg-[#dceeff]"
               >
-                <CubeFlipLabel label="Send" />
-              </button>
-            </form>
-            </div>
-          </div>
-
-          {/* Stage 3 Floating Keyword Detection Pill */}
-          <motion.div
-            style={{
-              opacity: keywordPillOpacity,
-              scale: keywordPillScale,
-              x: keywordPillX,
-              z: 42,
-            }}
-            className={`pointer-events-none absolute top-[100px] -left-3 z-20 hidden rounded-full border border-black px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-black sm:inline-flex sm:items-center sm:gap-1.5 ${
-              customTest && !customTest.matchedKeyword ? "bg-[#e9e9e9]" : "bg-[#ffd731]"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-black" />
-            {customTest && !customTest.matchedKeyword
-              ? "No Keyword Match"
-              : `Matched: "${activeKeyword}"`}
-          </motion.div>
-
-          {/* Stage 4 + 5 Emerging 3D DM Notification & Automated Reply Card */}
-          <motion.div
-            style={{
-              opacity: customTest && !customTest.matchedKeyword ? 1 : dmOpacity,
-              y: customTest ? 0 : dmY,
-              x: customTest ? 0 : dmX,
-              scale: customTest ? 1 : dmScale,
-              z: 56,
-            }}
-            className="pointer-events-none absolute inset-x-2.5 bottom-[54px] z-30 sm:inset-x-auto sm:right-[-44px] sm:bottom-[58px] sm:w-[274px]"
-          >
-            <div
-              aria-hidden="true"
-              className="hidden sm:block absolute inset-0 rounded-[20px] bg-black [transform:translate3d(6px,7px,-10px)]"
-            />
-            <div
-              className={`relative rounded-[20px] border-[1.5px] border-black p-3.5 shadow-[4px_5px_0_#000] sm:shadow-none ${
-                customTest && !customTest.matchedKeyword
-                  ? "bg-white text-black"
-                  : "bg-[#5c4ade] text-white"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                  <Send className="h-3 w-3" />{" "}
-                  {customTest && !customTest.matchedKeyword
-                    ? "Rule Engine Check"
-                    : "New Reachwave DM"}
-                </span>
-                <span className="rounded-full border border-black bg-[#e9ccff] px-2 py-0.5 text-[9px] font-extrabold uppercase text-black">
-                  {customTest ? "@you" : "@aria.creates"}
-                </span>
-              </div>
-
-              <div className="mt-2.5 rounded-xl border border-black bg-white p-2.5 text-[12px] font-medium leading-snug text-black">
-                {customTest ? (
+                {isPlaying ? (
                   <>
-                    &ldquo;{customTest.dmReply}
-                    {customTest.matchedKeyword && (
-                      <span className="font-bold underline">{customTest.dmUrlLabel}</span>
-                    )}
-                    &rdquo;
+                    <Pause className="h-3 w-3" aria-hidden="true" />
+                    <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    &ldquo;Hey Aria! Here&rsquo;s your early-access link →{" "}
-                    <span className="font-bold underline">reachwave.io/guide</span>&rdquo;
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    <span>Auto</span>
                   </>
                 )}
-              </div>
-
-              <motion.div
-                style={{
-                  opacity: customTest ? 1 : deliveredOpacity,
-                  scale: customTest ? 1 : deliveredScale,
-                }}
-                className={`mt-2.5 flex items-center justify-between rounded-full border border-black px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-black ${
-                  customTest && !customTest.matchedKeyword ? "bg-[#ffd731]" : "bg-[#55db9c]"
-                }`}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3.5 w-3.5 stroke-[2.8]" />{" "}
-                  {customTest && !customTest.matchedKeyword
-                    ? "Skipped (No Match)"
-                    : "Auto DM Delivered"}
-                </span>
-                <span>{customTest && !customTest.matchedKeyword ? "SAFE" : "0.24s"}</span>
-              </motion.div>
-            </div>
-          </motion.div>
-
-          {/* Bottom-right die-cut checkmark seal */}
-          <motion.div
-            style={{
-              opacity:
-                customTest && !customTest.matchedKeyword
-                  ? 0
-                  : customTest
-                    ? 1
-                    : deliveredOpacity,
-              scale: customTest ? 1 : deliveredScale,
-              z: 72,
-              rotate: 7,
-            }}
-            className="pointer-events-none absolute -right-7 -bottom-6 z-40 hidden md:block"
-          >
-            <StickerCheck />
-          </motion.div>
-        </motion.div>
-      </div>
-
-      {/* Sleek Try Chips + Unified Stage Stepper Dock */}
-      <div className="mt-3 flex w-full flex-col items-center gap-3">
-        {/* Subtle Quick-Try Keyword Row */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <span className="mr-0.5 text-[11px] font-bold tracking-wide text-black/50 uppercase">
-            Try:
-          </span>
-          {QUICK_PROMPTS.map((preset) => {
-            const isPresetSelected = customTest?.commentText === preset.comment;
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => runLiveCommentTest(preset.comment)}
-                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
-                  isPresetSelected
-                    ? "border-black bg-[#ffd731] text-black shadow-[0_2px_0_#000]"
-                    : "border-black/15 bg-white/85 text-black/75 hover:border-black hover:bg-[#ffd731] hover:text-black"
-                }`}
-              >
-                {preset.label}
               </button>
-            );
-          })}
+            )}
+          </div>
 
-          {customTest && (
-            <button
-              type="button"
-              onClick={resetToAutoLoop}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/20 bg-white px-2.5 py-0.5 text-[11px] font-bold text-black transition-colors hover:border-black hover:bg-[#dceeff]"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              Resume
-            </button>
-          )}
-        </div>
-
-        {/* Single-Row Unified Playback & Stage Dock */}
-        <div
-          className="inline-flex max-w-full items-center gap-1 rounded-full border border-black bg-white p-1 shadow-[0_4px_0_#000]"
-          role="group"
-          aria-label="Automation playback steps"
-        >
-          {!prefersReducedMotion && (
-            <button
-              type="button"
-              onClick={() => {
-                if (customTest) setCustomTest(null);
-                setIsPlaying((prev) => !prev);
-              }}
-              aria-label={isPlaying ? "Pause animation" : "Play animation"}
-              title={isPlaying ? "Pause" : "Play"}
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-[#f4f8ff] text-black transition-colors hover:border-black hover:bg-[#dceeff]"
-            >
-              {isPlaying ? (
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
-              )}
-            </button>
-          )}
-
-          <div className="flex items-center gap-0.5">
-            {STAGE_ITEMS.map((item, idx) => {
-              const active = idx === stageIndex;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  title={item.label}
-                  aria-label={`Step 0${idx + 1}: ${item.label}`}
-                  aria-current={active ? "step" : undefined}
-                  onClick={() => {
-                    setCustomTest(null);
-                    jumpToStage(idx);
-                  }}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
-                    active
-                      ? "bg-black px-3 text-white"
-                      : "text-black/50 hover:bg-[#dceeff] hover:text-black"
-                  }`}
+          {/* Synced Step Visual Body */}
+          <div className="relative min-h-[340px] p-5 sm:min-h-[360px] sm:p-6">
+            <AnimatePresence mode="wait">
+              {activeStep === 0 && (
+                <motion.div
+                  key="step-0"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="flex h-full flex-col justify-between gap-4"
                 >
-                  {active ? `0${idx + 1} · ${item.label}` : `0${idx + 1}`}
-                </button>
-              );
-            })}
+                  <div className="rounded-2xl border border-black bg-white p-5 shadow-[3px_3px_0_#000]">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-black bg-[#dceeff] text-black">
+                          <InstagramMark className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <p className="text-sm font-extrabold text-black">@studio.maya</p>
+                          <p className="text-xs font-medium text-black/60">
+                            Instagram Creator Account
+                          </p>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-black bg-[#55db9c] px-2.5 py-1 text-[10px] font-extrabold text-black uppercase">
+                        <Check className="h-3 w-3 stroke-[2.6]" aria-hidden="true" />
+                        Connected
+                      </span>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="rounded-xl border border-black/15 bg-[#f8fbff] px-3 py-2.5">
+                        <p className="text-[10px] font-bold text-black/50 uppercase">Webhooks</p>
+                        <p className="mt-0.5 font-bold text-[#065f46]">Comments Active</p>
+                      </div>
+                      <div className="rounded-xl border border-black/15 bg-[#f8fbff] px-3 py-2.5">
+                        <p className="text-[10px] font-bold text-black/50 uppercase">Security</p>
+                        <p className="mt-0.5 font-bold text-black">Meta Graph API</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-center text-xs font-semibold text-black/60">
+                    Connect once via Meta Unified Login — no Facebook Page setup needed.
+                  </p>
+                </motion.div>
+              )}
+
+              {activeStep === 1 && (
+                <motion.div
+                  key="step-1"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-black">
+                      <Film className="h-4 w-4 text-[#175fd9]" aria-hidden="true" />
+                      Select Post or Reel
+                    </span>
+                    <span className="rounded-full border border-black/15 bg-white px-2.5 py-0.5 text-[10px] font-bold text-black/70">
+                      1 Reel Selected
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    {SAMPLE_REELS.map((reel) => (
+                      <div
+                        key={reel.id}
+                        className={`relative overflow-hidden rounded-2xl border p-2.5 transition-all ${
+                          reel.selected
+                            ? "border-[2px] border-black bg-white shadow-[4px_4px_0_#000]"
+                            : "border-black/20 bg-white/75 opacity-75"
+                        }`}
+                      >
+                        <div
+                          className={`aspect-[3/4] w-full rounded-xl border border-black/20 bg-gradient-to-br ${reel.color} p-2 flex flex-col justify-between`}
+                        >
+                          <span className="self-start rounded-full bg-black/75 px-2 py-0.5 text-[9px] font-bold text-white uppercase">
+                            Reel
+                          </span>
+                          {reel.selected && (
+                            <span className="inline-flex items-center gap-1 self-end rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[9px] font-extrabold text-black">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                              Picked
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 truncate text-[11px] font-extrabold text-black">
+                          {reel.label}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {activeStep === 2 && (
+                <motion.div
+                  key="step-2"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="space-y-4"
+                >
+                  <div className="rounded-2xl border border-black bg-white p-4 shadow-[3px_3px_0_#000]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-black">
+                        <Sparkles className="h-3.5 w-3.5 text-[#175fd9]" aria-hidden="true" />
+                        DM Message &amp; Link
+                      </span>
+                      <span className="rounded-full border border-black bg-[#ffd731] px-2.5 py-0.5 text-[10px] font-extrabold text-black">
+                        Keyword: LINK
+                      </span>
+                    </div>
+
+                    {/* Side-by-side: Write custom DM (or use preset) + Paste link */}
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-[1.2fr_1fr]">
+                      <div>
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold tracking-wide text-black/55 uppercase">
+                            DM Message
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPlaying(false);
+                              setDemoMessage(DEFAULT_PRESET_MESSAGE);
+                            }}
+                            className="cursor-pointer rounded-full border border-black/15 bg-[#f4f8ff] px-2 py-0.5 text-[9px] font-bold text-[#175fd9] transition-colors hover:border-black hover:bg-[#dceeff]"
+                          >
+                            Use Preset
+                          </button>
+                        </div>
+                        <label className="flex items-center gap-2 rounded-xl border border-black/20 bg-[#f8fbff] px-3 py-2 focus-within:border-black">
+                          <MessageCircle
+                            className="h-3.5 w-3.5 shrink-0 text-black/55"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            value={demoMessage}
+                            onChange={(e) => setDemoMessage(e.target.value)}
+                            onFocus={() => setIsPlaying(false)}
+                            aria-label="Write your DM message or use preset"
+                            placeholder="Write your short DM..."
+                            className="min-w-0 flex-1 bg-transparent text-xs font-bold text-black placeholder:text-black/40 focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <div>
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold tracking-wide text-black/55 uppercase">
+                            Paste Link
+                          </span>
+                          <span className="rounded-full bg-black px-2 py-0.5 text-[9px] font-bold text-white uppercase">
+                            Auto
+                          </span>
+                        </div>
+                        <label className="flex items-center gap-2 rounded-xl border border-black/20 bg-[#f8fbff] px-3 py-2 focus-within:border-black">
+                          <Link2
+                            className="h-3.5 w-3.5 shrink-0 text-[#175fd9]"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            value={demoLink}
+                            onChange={(e) => setDemoLink(e.target.value)}
+                            onFocus={() => setIsPlaying(false)}
+                            aria-label="Paste your link into preset DM"
+                            placeholder="Paste your link..."
+                            className="min-w-0 flex-1 bg-transparent text-xs font-bold text-black placeholder:text-black/40 focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Compact 1-Line DM Preview (kept intentionally small) */}
+                    <div className="mt-3">
+                      <p className="mb-1.5 text-[10px] font-bold tracking-wide text-black/50 uppercase">
+                        DM Sent Preview
+                      </p>
+                      <div className="inline-flex max-w-full items-center gap-2 rounded-2xl border border-black bg-[#0a0f1c] px-3.5 py-2 text-xs text-white">
+                        <span className="truncate font-medium">
+                          {cleanMessage}{" "}
+                          <span className="font-bold text-[#93c5fd] underline">{cleanLink}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-center text-xs font-semibold text-black/60">
+                    Type your own message or click Use Preset, then paste your link beside it.
+                  </p>
+                </motion.div>
+              )}
+
+              {activeStep === 3 && (
+                <motion.div
+                  key="step-3"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-black">
+                      <MessageCircle className="h-4 w-4 text-[#175fd9]" aria-hidden="true" />
+                      Reel Comments Stream
+                    </span>
+                    <span className="rounded-full border border-black bg-[#ffd731] px-2.5 py-0.5 text-[10px] font-extrabold text-black">
+                      3 Matched
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {RECIPIENTS.map((item) => (
+                      <div
+                        key={item.handle}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-black bg-white px-3.5 py-2.5 shadow-[2px_2px_0_#000]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black text-[10px] font-extrabold text-black"
+                            style={{ backgroundColor: item.bg }}
+                          >
+                            {item.handle.slice(1, 3).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-black">
+                              {item.handle}
+                            </p>
+                            <p className="truncate text-xs font-medium text-black/75">
+                              {item.comment}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">
+                          LINK
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {activeStep === 4 && (
+                <motion.div
+                  key="step-4"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-black">
+                      <Send className="h-4 w-4 text-[#175fd9]" aria-hidden="true" />
+                      Instant Auto-DMs Dispatched
+                    </span>
+                    <span className="rounded-full border border-black bg-[#55db9c] px-2.5 py-0.5 text-[10px] font-extrabold text-black">
+                      All Delivered
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {RECIPIENTS.map((item) => (
+                      <div
+                        key={item.handle}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-black bg-white px-3.5 py-2.5 shadow-[2px_2px_0_#000]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-extrabold text-black">{item.handle}</p>
+                          <p className="mt-0.5 truncate text-[11px] font-medium text-black/70">
+                            DM: &ldquo;{cleanMessage}{" "}
+                            <span className="font-bold text-[#175fd9] underline">{cleanLink}</span>
+                            &rdquo;
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black bg-[#55db9c] px-2.5 py-0.5 text-[10px] font-extrabold text-black">
+                          <Check className="h-3 w-3 stroke-[2.6]" aria-hidden="true" />
+                          {item.speed}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {activeStep === 5 && (
+                <motion.div
+                  key="step-5"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24 }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between rounded-2xl border border-black bg-white px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <ReachwaveLogoMark size={22} />
+                      <span className="text-xs font-extrabold text-black">
+                        Dashboard · Activity Log
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-black/15 bg-[#e7faef] px-2.5 py-0.5 text-[10px] font-extrabold text-[#065f46]">
+                      <Activity className="h-3 w-3" aria-hidden="true" />
+                      3 / 3 Sent
+                    </span>
+                  </div>
+
+                  <div className="overflow-hidden rounded-2xl border border-black bg-white shadow-[3px_3px_0_#000]">
+                    <div className="grid grid-cols-[1.2fr_1fr_auto] gap-2 border-b border-black/10 bg-[#f8fbff] px-3.5 py-2 text-[10px] font-extrabold tracking-wider text-black/50 uppercase">
+                      <span>Recipient</span>
+                      <span>Trigger</span>
+                      <span>Status</span>
+                    </div>
+                    <div className="divide-y divide-black/10">
+                      {RECIPIENTS.map((item) => (
+                        <div
+                          key={item.handle}
+                          className="grid grid-cols-[1.2fr_1fr_auto] items-center gap-2 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-black">{item.handle}</p>
+                            <p className="text-[10px] text-black/50">{item.time}</p>
+                          </div>
+                          <span className="truncate font-semibold text-black/70">
+                            LINK · Reel
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#e7faef] px-2 py-0.5 text-[10px] font-extrabold text-[#065f46]">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            Sent
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Bottom Step Progress Dots */}
+          <div className="flex items-center justify-center gap-1.5 border-t border-black/15 bg-white px-4 py-2.5">
+            {STEPS.map((step, idx) => (
+              <button
+                key={step.num}
+                type="button"
+                aria-label={`View step ${step.num}: ${step.title}`}
+                onClick={() => handleSelectStep(idx)}
+                className={`h-2 cursor-pointer rounded-full transition-all ${
+                  idx === activeStep ? "w-7 bg-black" : "w-2 bg-black/20 hover:bg-black/45"
+                }`}
+              />
+            ))}
           </div>
         </div>
       </div>

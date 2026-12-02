@@ -2,13 +2,24 @@
 
 import Link from "next/link";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { ArrowRight, KeyRound, Shield, Sliders, UserCircle2 } from "lucide-react";
+import { ArrowRight, KeyRound, LogOut, Shield, Sliders, UserCircle2 } from "lucide-react";
+import { useState } from "react";
 import { useDashboardData } from "../../../components/dashboard/DashboardDataContext";
 
 export default function SettingsPage() {
   const { user, isLoaded } = useUser();
-  const { openUserProfile } = useClerk();
+  const { openUserProfile, signOut } = useClerk();
   const { accounts, automations } = useDashboardData();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    try {
+      setIsSigningOut(true);
+      await signOut({ redirectUrl: "/" });
+    } catch {
+      setIsSigningOut(false);
+    }
+  };
 
   const primaryEmail = user?.primaryEmailAddress?.emailAddress || "Not available";
 
@@ -31,14 +42,25 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openUserProfile()}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-black/85"
-          >
-            Manage Account in Clerk
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openUserProfile()}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-black/85"
+            >
+              Manage Account in Clerk
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#fca5a5] bg-white px-4 py-2.5 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#fef2f2] disabled:opacity-60"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {isSigningOut ? "Signing out..." : "Log out"}
+            </button>
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">

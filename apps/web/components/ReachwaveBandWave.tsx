@@ -23,8 +23,6 @@ export function ReachwaveBandWave({ variant, className = "" }: ReachwaveBandWave
   const specGradId = `rw-spec-${uid}`;
   const accentGradId = `rw-accent-${uid}`;
   const grainPatternId = `rw-grain-${uid}`;
-  const underClipId = `rw-under-${uid}`;
-  const overClipId = `rw-over-${uid}`;
 
   const isLtr = paths.direction === "ltr";
   const primaryMotionClass = isLtr
@@ -130,45 +128,27 @@ export function ReachwaveBandWave({ variant, className = "" }: ReachwaveBandWave
             <circle cx="5" cy="21" r="0.65" fill="#061d52" fillOpacity="0.12" />
             <circle cx="13" cy="20" r="0.6" fill="#e8fbff" fillOpacity="0.14" />
           </pattern>
-
-          {/* Open-gap split clips so companion strand seamlessly weaves under then over */}
-          <clipPath id={underClipId}>
-            <rect
-              x={-160}
-              y={-40}
-              width={paths.braidSplitX + 160}
-              height={WAVE_VIEWBOX_HEIGHT + 80}
-            />
-          </clipPath>
-          <clipPath id={overClipId}>
-            <rect
-              x={paths.braidSplitX}
-              y={-40}
-              width={WAVE_VIEWBOX_WIDTH - paths.braidSplitX + 160}
-              height={WAVE_VIEWBOX_HEIGHT + 80}
-            />
-          </clipPath>
         </defs>
 
-        {/* Pass 1: Companion strand (underneath segment before crossover gap) */}
+        {/* Pass 1: Continuous companion strand gliding smoothly behind primary wave */}
         <g className={accentMotionClass}>
-          <g clipPath={`url(#${underClipId})`}>
-            <path d={paths.accentBevelPath} fill="#08286b" fillOpacity="0.45" />
-            <path
-              d={paths.accentBodyPath}
-              fill={`url(#${accentGradId})`}
-              stroke="#0a3385"
-              strokeWidth="0.75"
-              strokeOpacity="0.36"
-            />
-            <path
-              d={paths.accentHairlinePath}
-              stroke="#d6f9ff"
-              strokeWidth="1.15"
-              strokeLinecap="round"
-              strokeOpacity="0.74"
-            />
-          </g>
+          <path d={paths.accentShadowPath} fill="#051742" fillOpacity="0.18" />
+          <path d={paths.accentBevelPath} fill="#08286b" fillOpacity="0.48" />
+          <path
+            d={paths.accentBodyPath}
+            fill={`url(#${accentGradId})`}
+            stroke="#082870"
+            strokeWidth="0.75"
+            strokeOpacity="0.40"
+          />
+          <path d={paths.accentBodyPath} fill={`url(#${grainPatternId})`} opacity="0.45" />
+          <path
+            d={paths.accentHairlinePath}
+            stroke="#e4fcff"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            strokeOpacity="0.80"
+          />
         </g>
 
         {/* Pass 2: Primary sculpted horizontal wave with crest swell, trough shading & tactile grain */}
@@ -197,29 +177,6 @@ export function ReachwaveBandWave({ variant, className = "" }: ReachwaveBandWave
             strokeWidth="1.4"
             strokeLinecap="round"
           />
-        </g>
-
-        {/* Pass 3: Companion strand overlapping cleanly in front after crossover gap */}
-        <g className={accentMotionClass}>
-          <g clipPath={`url(#${overClipId})`}>
-            <path d={paths.accentShadowPath} fill="#051742" fillOpacity="0.20" />
-            <path d={paths.accentBevelPath} fill="#08286b" fillOpacity="0.50" />
-            <path
-              d={paths.accentBodyPath}
-              fill={`url(#${accentGradId})`}
-              stroke="#082870"
-              strokeWidth="0.75"
-              strokeOpacity="0.42"
-            />
-            <path d={paths.accentBodyPath} fill={`url(#${grainPatternId})`} opacity="0.45" />
-            <path
-              d={paths.accentHairlinePath}
-              stroke="#e4fcff"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeOpacity="0.82"
-            />
-          </g>
         </g>
       </svg>
     </div>
