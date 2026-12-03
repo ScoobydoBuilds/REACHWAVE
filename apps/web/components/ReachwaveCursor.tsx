@@ -66,7 +66,7 @@ export function ReachwaveCursor() {
       <BlobCursor
         material="jelly"
         color="#0d3896"
-        size={36}
+        size={24}
         morph={0.16}
         morphSpeed={0.35}
         depth={0.95}

@@ -116,6 +116,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   padding: 10px 14px;
   border-radius: 1600px;
   border: 1px solid var(--color-carbon);
@@ -569,17 +570,7 @@
   }
 }
 
-@media (max-width: 768px) {
-  .bandSheet,
-  .footer {
-    border-top-left-radius: 22px;
-    border-top-right-radius: 22px;
-  }
-
-  .navWrapper {
-    padding: 12px 16px 0;
-  }
-
+@media (max-width: 960px) {
   .pillNavLink {
     display: none;
   }
@@ -590,6 +581,18 @@
 
   .plusBtn {
     display: inline-flex;
+  }
+}
+
+@media (max-width: 768px) {
+  .bandSheet,
+  .footer {
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+  }
+
+  .navWrapper {
+    padding: 12px 16px 0;
   }
 
   .navActions .ghostPillBtn {

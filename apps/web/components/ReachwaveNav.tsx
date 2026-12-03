@@ -7,6 +7,15 @@ import { CUBE_TRIGGER_CLASS, CubeFlipLabel } from "./CubeFlipLabel";
 import { ReachwaveLogoMark } from "./ReachwaveVisuals";
 import styles from "../app/page.module.css";
 
+const NAV_LINKS = [
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#product", label: "Product" },
+  { href: "#features", label: "Features" },
+  { href: "#use-cases", label: "Use Cases" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#faq", label: "FAQ" },
+] as const;
+
 export function ReachwaveNav() {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -21,21 +30,15 @@ export function ReachwaveNav() {
 
         {/* Center: Pill Navigation Links */}
         <div className={styles.navCenter}>
-          <a
-            href="#how-it-works"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-          >
-            <CubeFlipLabel label="How it works" />
-          </a>
-          <a href="#product" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
-            <CubeFlipLabel label="Product" />
-          </a>
-          <a href="#features" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
-            <CubeFlipLabel label="Features" />
-          </a>
-          <a href="#faq" className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}>
-            <CubeFlipLabel label="FAQ" />
-          </a>
+          {NAV_LINKS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
+            >
+              <CubeFlipLabel label={item.label} />
+            </a>
+          ))}
           <button
             type="button"
             className={`${styles.plusBtn} ${CUBE_TRIGGER_CLASS}`}
@@ -102,34 +105,16 @@ export function ReachwaveNav() {
       {/* Responsive Mobile Menu Drawer */}
       {menuOpen && (
         <div className={styles.mobileDrawer}>
-          <a
-            href="#how-it-works"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <CubeFlipLabel label="How it works" />
-          </a>
-          <a
-            href="#product"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <CubeFlipLabel label="Product" />
-          </a>
-          <a
-            href="#features"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <CubeFlipLabel label="Features" />
-          </a>
-          <a
-            href="#faq"
-            className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <CubeFlipLabel label="FAQ" />
-          </a>
+          {NAV_LINKS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
+              onClick={() => setMenuOpen(false)}
+            >
+              <CubeFlipLabel label={item.label} />
+            </a>
+          ))}
           <Suspense>
             <Show when="signed-out">
               <Link

@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { Show } from "@clerk/nextjs";
 import { Suspense } from "react";
@@ -9,6 +9,10 @@ import { ReachwaveFeaturesBento } from "../components/ReachwaveFeaturesBento";
 import { ReachwaveNav } from "../components/ReachwaveNav";
 import { ReachwaveBandWave } from "../components/ReachwaveBandWave";
 import { ReachwaveBeforeAfter } from "../components/ReachwaveBeforeAfter";
+import {
+  ReachwavePricingSection,
+  ReachwaveUseCases,
+} from "../components/ReachwaveSaasSections";
 import {
   ReachwaveSmoothScroll,
   ScrollHeroStage,
@@ -137,6 +141,15 @@ export default function HomePage() {
         </ScrollParallax>
 
         <ScrollHeroStage className={styles.heroContainer}>
+          <div className="relative z-[3] inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-black bg-white/95 px-3.5 py-1.5 text-[11px] font-extrabold tracking-[0.04em] text-black uppercase shadow-[0_3px_0_#000]">
+            <span className="h-2 w-2 rounded-full bg-[#0e8a4e]" aria-hidden="true" />
+            <span>Instagram Comment-to-DM Automation</span>
+            <span className="text-black/35" aria-hidden="true">
+              &middot;
+            </span>
+            <span className="text-[#175fd9]">Official Meta API</span>
+          </div>
+
           <div className={styles.heroStage}>
             <div className={styles.stickerHeroRocket}>
               <ScrollParallax fromY={14} toY={-28}>
@@ -190,11 +203,23 @@ export default function HomePage() {
             </div>
           </div>
 
-          <p className={styles.heroLead}>Turn comments into conversations.</p>
-          <p className={`${styles.subhead} ${styles.heroTagline}`}>
-            Reachwave automatically matches Instagram comments with your keywords
-            and sends instant DMs, so you can focus on creating.
+          <p className={styles.heroLead}>
+            Turn Instagram comments into conversations automatically.
           </p>
+          <p className={`${styles.subhead} ${styles.heroTagline}`}>
+            Set your keywords, connect your posts, and let Reachwave send the right
+            DM instantly.
+          </p>
+
+          <div className="relative z-[3] mb-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-black bg-white px-4 py-2 text-xs font-bold text-black shadow-[0_3px_0_#000]">
+            <span className="rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[11px] font-extrabold uppercase">
+              Comment &ldquo;LINK&rdquo;
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-black/55" aria-hidden="true" />
+            <span className="rounded-full border border-black bg-[#55db9c] px-2 py-0.5 text-[11px] font-extrabold uppercase">
+              Instant DM + CTA Button (~0.3s)
+            </span>
+          </div>
 
           <div className={styles.heroCtas}>
             <Suspense
@@ -203,7 +228,7 @@ export default function HomePage() {
                   href="/sign-up"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
-                  <CubeFlipLabel label="Get Started Free" />
+                  <CubeFlipLabel label="Get Started" />
                 </Link>
               }
             >
@@ -212,13 +237,7 @@ export default function HomePage() {
                   href="/sign-up"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
-                  <CubeFlipLabel label="Get Started Free" />
-                </Link>
-                <Link
-                  href="/sign-in"
-                  className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                >
-                  <CubeFlipLabel label="Login" />
+                  <CubeFlipLabel label="Get Started" />
                 </Link>
               </Show>
               <Show when="signed-in">
@@ -226,16 +245,22 @@ export default function HomePage() {
                   href="/dashboard"
                   className={`${styles.heroPrimaryBtn} ${CUBE_TRIGGER_CLASS}`}
                 >
-                  <CubeFlipLabel label="Get Started Free" />
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className={`${styles.heroSecondaryBtn} ${CUBE_TRIGGER_CLASS}`}
-                >
-                  <CubeFlipLabel label="Login" />
+                  <CubeFlipLabel label="Get Started" />
                 </Link>
               </Show>
             </Suspense>
+          </div>
+
+          <div className="relative z-[3] mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] font-semibold text-black/70">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0e8a4e]" aria-hidden="true" />
+              No credit card &middot; Free to start
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-[#175fd9]" aria-hidden="true" />
+              AES-256 encrypted Meta tokens
+            </span>
+            <span>Atomic No-Double-DM lock</span>
           </div>
         </ScrollHeroStage>
       </section>
@@ -330,6 +355,32 @@ export default function HomePage() {
 
             <ReachwaveFeaturesBento />
           </div>
+        </ScrollSheet>
+      </section>
+
+      {/* 5b. Use Cases & Built-in Safeguards */}
+      <section id="use-cases" className={styles.sheetBackdropWhite}>
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandSky}`}>
+          <ReachwaveUseCases headingClassName={styles.displayText} />
+        </ScrollSheet>
+      </section>
+
+      {/* 5c. Starter Plan Pricing */}
+      <section id="pricing" className={styles.sheetBackdropSky}>
+        <ScrollSheet className={`${styles.bandSheet} ${styles.bandWhite}`}>
+          <ReachwavePricingSection
+            headingClassName={styles.displayText}
+            ctaSlot={
+              <Suspense fallback={<StartForFreeLink href="/sign-up" />}>
+                <Show when="signed-out">
+                  <StartForFreeLink href="/sign-up" />
+                </Show>
+                <Show when="signed-in">
+                  <StartForFreeLink href="/dashboard" />
+                </Show>
+              </Suspense>
+            }
+          />
         </ScrollSheet>
       </section>
 
@@ -467,6 +518,9 @@ export default function HomePage() {
                   </a>
                   <a href="#features" className="transition-colors hover:text-black">
                     Features
+                  </a>
+                  <a href="#pricing" className="transition-colors hover:text-black">
+                    Pricing
                   </a>
                   <a href="#faq" className="transition-colors hover:text-black">
                     FAQ
