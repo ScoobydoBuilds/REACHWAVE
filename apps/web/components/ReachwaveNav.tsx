@@ -14,7 +14,33 @@ const NAV_LINKS = [
   { href: "#use-cases", label: "Use Cases" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
+  { href: "/docs", label: "Docs" },
 ] as const;
+
+function NavPillItem({
+  href,
+  label,
+  className,
+  onClick,
+}: {
+  href: string;
+  label: string;
+  className: string;
+  onClick?: () => void;
+}) {
+  if (href.startsWith("#")) {
+    return (
+      <a href={href} className={className} onClick={onClick}>
+        <CubeFlipLabel label={label} />
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className} onClick={onClick}>
+      <CubeFlipLabel label={label} />
+    </Link>
+  );
+}
 
 export function ReachwaveNav() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -31,13 +57,12 @@ export function ReachwaveNav() {
         {/* Center: Pill Navigation Links */}
         <div className={styles.navCenter}>
           {NAV_LINKS.map((item) => (
-            <a
+            <NavPillItem
               key={item.href}
               href={item.href}
+              label={item.label}
               className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
-            >
-              <CubeFlipLabel label={item.label} />
-            </a>
+            />
           ))}
           <button
             type="button"
@@ -106,14 +131,13 @@ export function ReachwaveNav() {
       {menuOpen && (
         <div className={styles.mobileDrawer}>
           {NAV_LINKS.map((item) => (
-            <a
+            <NavPillItem
               key={item.href}
               href={item.href}
+              label={item.label}
               className={`${styles.pillNavLink} ${CUBE_TRIGGER_CLASS}`}
               onClick={() => setMenuOpen(false)}
-            >
-              <CubeFlipLabel label={item.label} />
-            </a>
+            />
           ))}
           <Suspense>
             <Show when="signed-out">

@@ -4,6 +4,7 @@ import { Barlow_Condensed, Plus_Jakarta_Sans } from "next/font/google";
 import { AppHeader } from "../components/AppHeader";
 import { ReachwaveCursor } from "../components/ReachwaveCursor";
 import { AgentationProvider } from "../components/dev/AgentationProvider";
+import { getSiteUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "../lib/site";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -22,9 +23,29 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Reachwave — Instagram Comment-to-DM Automation",
-  description:
-    "Turn Instagram comments into instant automated DMs with keyword matching, post targeting, and official Meta delivery.",
+  metadataBase: new URL(getSiteUrl()),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "Instagram DM automation",
+    "Instagram comment to DM",
+    "Reel comment automation",
+    "Meta Graph API",
+    "Reachwave",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    url: "/",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

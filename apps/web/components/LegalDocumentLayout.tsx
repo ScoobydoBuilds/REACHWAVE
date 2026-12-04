@@ -9,12 +9,21 @@ export interface LegalSection {
   content: ReactNode;
 }
 
+export type PublicDocPageKey = "privacy" | "terms" | "docs" | "support";
+
+const PUBLIC_DOC_PAGES: { key: PublicDocPageKey; href: string; label: string }[] = [
+  { key: "docs", href: "/docs", label: "Docs" },
+  { key: "support", href: "/support", label: "Support" },
+  { key: "privacy", href: "/privacy", label: "Privacy Policy" },
+  { key: "terms", href: "/terms", label: "Terms of Service" },
+];
+
 interface LegalDocumentLayoutProps {
   badge: string;
   title: string;
   subtitle: string;
   lastUpdated: string;
-  activePage: "privacy" | "terms" | "docs";
+  activePage: PublicDocPageKey;
   sections: LegalSection[];
 }
 
@@ -39,20 +48,15 @@ export function LegalDocumentLayout({
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activePage !== "docs" && (
+            {PUBLIC_DOC_PAGES.filter((page) => page.key !== activePage).map((page) => (
               <Link
-                href="/docs"
+                key={page.key}
+                href={page.href}
                 className="rounded-full border border-black/15 bg-white px-3.5 py-1.5 text-xs font-bold text-black/75 transition-colors hover:border-black hover:bg-[#dceeff] hover:text-black"
               >
-                Docs
+                {page.label}
               </Link>
-            )}
-            <Link
-              href={activePage === "privacy" ? "/terms" : "/privacy"}
-              className="rounded-full border border-black/15 bg-white px-3.5 py-1.5 text-xs font-bold text-black/75 transition-colors hover:border-black hover:bg-[#dceeff] hover:text-black"
-            >
-              {activePage === "privacy" ? "Terms of Service" : "Privacy Policy"}
-            </Link>
+            ))}
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 rounded-full border border-black bg-black px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#175fd9]"
@@ -127,25 +131,18 @@ export function LegalDocumentLayout({
       <footer className="border-t border-black/10 bg-white px-5 py-7 sm:px-8">
         <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-4 text-xs font-semibold text-black/60">
           <p>&copy; {new Date().getFullYear()} Reachwave. All rights reserved.</p>
-          <div className="flex items-center gap-5">
-            <Link
-              href="/docs"
-              className={`hover:text-black ${activePage === "docs" ? "font-bold text-black underline underline-offset-4" : ""}`}
-            >
-              Docs
-            </Link>
-            <Link
-              href="/privacy"
-              className={`hover:text-black ${activePage === "privacy" ? "font-bold text-black underline underline-offset-4" : ""}`}
-            >
-              Privacy Policy
-            </Link>
-            <Link
-              href="/terms"
-              className={`hover:text-black ${activePage === "terms" ? "font-bold text-black underline underline-offset-4" : ""}`}
-            >
-              Terms of Service
-            </Link>
+          <div className="flex flex-wrap items-center gap-5">
+            {PUBLIC_DOC_PAGES.map((page) => (
+              <Link
+                key={page.key}
+                href={page.href}
+                className={`hover:text-black ${
+                  activePage === page.key ? "font-bold text-black underline underline-offset-4" : ""
+                }`}
+              >
+                {page.label}
+              </Link>
+            ))}
             <Link href="/sign-in" className="hover:text-black">
               Sign in
             </Link>

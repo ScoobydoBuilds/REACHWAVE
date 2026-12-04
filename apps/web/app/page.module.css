@@ -570,7 +570,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .pillNavLink {
     display: none;
   }

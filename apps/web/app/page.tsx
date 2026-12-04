@@ -519,6 +519,9 @@ export default function HomePage() {
                   <a href="#features" className="transition-colors hover:text-black">
                     Features
                   </a>
+                  <a href="#use-cases" className="transition-colors hover:text-black">
+                    Use Cases
+                  </a>
                   <a href="#pricing" className="transition-colors hover:text-black">
                     Pricing
                   </a>
@@ -527,6 +530,9 @@ export default function HomePage() {
                   </a>
                   <Link href="/docs" className="transition-colors hover:text-black">
                     Docs
+                  </Link>
+                  <Link href="/support" className="transition-colors hover:text-black">
+                    Support
                   </Link>
                   <Link href="/privacy" className="transition-colors hover:text-black">
                     Privacy

@@ -21,7 +21,7 @@ const USE_CASES = [
     icon: Video,
     title: "Drop Guides & Freebies",
     description:
-      "Turn every Reel comment asking for your Notion template, preset pack, or gear list into an automatic DM.",
+      "Auto-DM your Notion templates, preset packs, or gear links when followers comment.",
     dmPreview: '"Hey! Grab my 2026 Creator Kit →"',
   },
   {
@@ -31,7 +31,7 @@ const USE_CASES = [
     icon: Users,
     title: "Fill Webinars & Waitlists",
     description:
-      "Send workshop registration links, calendar booking pages, or cohort applications the second viewers ask.",
+      "Send workshop signups, booking links, or cohort forms the moment viewers ask.",
     dmPreview: '"Seats are open! Reserve your spot →"',
   },
   {
@@ -41,7 +41,7 @@ const USE_CASES = [
     icon: ShoppingBag,
     title: "Send Product Links & Codes",
     description:
-      "Reply to product-launch comments with direct checkout URLs and clickable CTA buttons in under a second.",
+      "Reply in under a second with direct checkout URLs and clickable CTA buttons.",
     dmPreview: '"Use LAUNCH15 on your order →"',
   },
   {
@@ -51,7 +51,7 @@ const USE_CASES = [
     icon: Layers,
     title: "Run Rules With Priority",
     description:
-      "Connect multiple Instagram accounts, set post-specific targeting, exclude spam words, and track every recipient.",
+      "Connect multiple accounts, target specific posts, filter spam, and track sends.",
     dmPreview: '"@rahul_dev · Delivered in 0.3s"',
   },
 ];
@@ -60,25 +60,25 @@ const SECURITY_PILLARS = [
   {
     icon: KeyRound,
     title: "Official Meta Business Login",
-    detail: "Connect via Meta OAuth without sharing Instagram passwords or linking a Facebook Page.",
+    detail: "Meta OAuth only—no Instagram passwords or Facebook Page needed.",
     chipBg: "bg-[#dceeff]",
   },
   {
     icon: Lock,
     title: "AES-256-GCM Token Vault",
-    detail: "Access tokens stay encrypted at rest on the backend and are never exposed to the browser.",
+    detail: "Tokens stay encrypted on the backend and never reach the browser.",
     chipBg: "bg-[#e7faef]",
   },
   {
     icon: ShieldCheck,
     title: "Atomic Lock & Cooldowns",
-    detail: "Strict 1 DM per comment, customizable per-user cooldowns, and automatic owner self-skip.",
+    detail: "1 DM per comment, custom user cooldowns, and owner self-skip.",
     chipBg: "bg-[#ffd731]",
   },
   {
     icon: FlaskConical,
     title: "Dry-Run Rule Simulator",
-    detail: "Test keywords, exclude filters, and {{username}} DM previews before turning rules live.",
+    detail: "Test keywords, exclusions, and {{username}} DMs before going live.",
     chipBg: "bg-[#e9ccff]",
   },
 ];
@@ -107,8 +107,7 @@ export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?
           IS BUILT FOR.
         </h2>
         <p className="mt-4 max-w-[540px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
-          Whether you share free resources, sell digital products, or launch new drops, Reachwave
-          turns comment sections into direct inbox conversations.
+          Turn post comments into instant DMs for freebies, cohorts, and drops.
         </p>
       </ScrollReveal>
 
@@ -159,7 +158,7 @@ export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?
               Account-Safe Architecture
             </p>
             <span className="text-xs font-semibold text-black/60">
-              Built around official Meta Graph API rules &amp; strict tenant isolation
+              Official Meta Graph API &amp; tenant isolation
             </span>
           </div>
 
@@ -208,8 +207,8 @@ export function ReachwavePricingSection({
           NO SURPRISES.
         </h2>
         <p className="mt-4 max-w-[460px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
-          Start automating your Instagram comments right away—every keyword mode, CTA button card,
-          anti-spam lock, and activity log is unlocked out of the box.
+          Start automating comments today—every keyword mode, CTA button, cooldown lock, and
+          activity log is unlocked.
         </p>
       </ScrollReveal>
 
