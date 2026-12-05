@@ -95,29 +95,33 @@ const STARTER_INCLUDES = [
 
 export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?: string }) {
   return (
-    <div className="relative z-[2] mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-24">
+    <div className="relative z-[2] mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-24">
       <ScrollReveal className="flex flex-col items-start text-left">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-white px-3 py-1 text-[11px] font-extrabold tracking-[0.05em] text-black uppercase">
           <Workflow className="h-3.5 w-3.5 text-[#175fd9]" aria-hidden="true" />
           Built For Every Workflow
         </span>
-        <h2 className={`${headingClassName} mt-4 text-[clamp(44px,6.8vw,92px)] leading-[0.84]`}>
+        <h2 className={`${headingClassName} mt-4 text-[clamp(40px,6.8vw,92px)] leading-[0.84]`}>
           WHO REACHWAVE
           <br />
           IS BUILT FOR.
         </h2>
-        <p className="mt-4 max-w-[540px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
+        <p className="mt-3 max-w-[540px] text-[15px] font-medium leading-[1.48] text-black/80 sm:mt-4 sm:text-[18px]">
           Turn post comments into instant DMs for freebies, cohorts, and drops.
         </p>
       </ScrollReveal>
 
-      {/* 4 Use Case Cards */}
-      <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Use Case Cards (horizontal snap carousel on phones, grid on tablet/desktop) */}
+      <div className="mt-7 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
         {USE_CASES.map((item, idx) => {
           const Icon = item.icon;
           return (
-            <ScrollReveal key={item.role} delay={idx * 0.05} className="flex">
-              <article className="flex w-full flex-col justify-between rounded-[26px] border border-black bg-white p-5 shadow-[4px_5px_0_#000] transition-transform duration-200 hover:-translate-y-0.5">
+            <ScrollReveal
+              key={item.role}
+              delay={idx * 0.05}
+              className="flex w-[78vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+            >
+              <article className="flex w-full flex-col justify-between rounded-[24px] border border-black bg-white p-4 shadow-[4px_5px_0_#000] transition-transform duration-200 hover:-translate-y-0.5 sm:rounded-[26px] sm:p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
@@ -151,9 +155,9 @@ export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?
       </div>
 
       {/* Trust & Safety Safeguards Bar */}
-      <ScrollReveal delay={0.12} className="mt-8">
-        <div className="rounded-[28px] border border-black bg-white p-5 shadow-[5px_6px_0_#000] sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3">
+      <ScrollReveal delay={0.12} className="mt-6 sm:mt-8">
+        <div className="rounded-[24px] border border-black bg-white p-4 shadow-[5px_6px_0_#000] sm:rounded-[28px] sm:p-6">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 sm:mb-4">
             <p className="text-xs font-extrabold tracking-[0.05em] text-black uppercase">
               Account-Safe Architecture
             </p>
@@ -162,7 +166,7 @@ export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {SECURITY_PILLARS.map((pillar) => {
               const Icon = pillar.icon;
               return (
@@ -196,24 +200,24 @@ export function ReachwavePricingSection({
   ctaSlot: ReactNode;
 }) {
   return (
-    <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14 lg:px-12 lg:py-24">
+    <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-8 px-4 py-12 sm:px-8 sm:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14 lg:px-12 lg:py-24">
       <ScrollReveal className="flex flex-col items-start text-left">
         <span className="inline-flex items-center rounded-full border border-black bg-[#ffd731] px-3 py-1 text-[11px] font-extrabold tracking-[0.05em] text-black uppercase">
           Simple Access
         </span>
-        <h2 className={`${headingClassName} mt-4 text-[clamp(48px,7vw,96px)] leading-[0.84]`}>
+        <h2 className={`${headingClassName} mt-4 text-[clamp(42px,7vw,96px)] leading-[0.84]`}>
           FREE TO START.
           <br />
           NO SURPRISES.
         </h2>
-        <p className="mt-4 max-w-[460px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
+        <p className="mt-3 max-w-[460px] text-[15px] font-medium leading-[1.48] text-black/80 sm:mt-4 sm:text-[18px]">
           Start automating comments today—every keyword mode, CTA button, cooldown lock, and
           activity log is unlocked.
         </p>
       </ScrollReveal>
 
       <ScrollReveal delay={0.08}>
-        <article className="rounded-[30px] border-[1.5px] border-black bg-[#f8fbff] p-6 shadow-[7px_8px_0_#000] sm:p-8">
+        <article className="rounded-[26px] border-[1.5px] border-black bg-[#f8fbff] p-5 shadow-[6px_7px_0_#000] sm:rounded-[30px] sm:p-8 sm:shadow-[7px_8px_0_#000]">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-5">
             <div>
               <p className="text-xs font-extrabold tracking-[0.06em] text-[#175fd9] uppercase">

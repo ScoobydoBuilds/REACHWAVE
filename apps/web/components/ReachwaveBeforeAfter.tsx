@@ -100,6 +100,9 @@ export function ReachwaveBeforeAfter() {
   const active = inView || fallbackActive;
 
   useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      setView("after");
+    }
     const timer = window.setTimeout(() => setFallbackActive(true), 1200);
     return () => window.clearTimeout(timer);
   }, []);
@@ -125,7 +128,7 @@ export function ReachwaveBeforeAfter() {
                 role="tab"
                 aria-selected={tabActive}
                 onClick={() => setView(tab.id)}
-                className={`cursor-pointer rounded-full px-4 py-1.5 text-[12px] font-bold tracking-[0.035em] uppercase transition-colors ${
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-bold tracking-[0.03em] uppercase transition-colors sm:px-4 sm:text-[12px] sm:tracking-[0.035em] ${
                   tabActive ? "bg-black text-white" : "text-black hover:bg-[#dceeff]"
                 }`}
               >
@@ -162,7 +165,7 @@ export function ReachwaveBeforeAfter() {
 
         {/* BEFORE: Physical Manual Inbox Card */}
         {showBefore && (
-          <article className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#f7f7f9] p-6 text-black shadow-[8px_10px_0_#d4d7de] transition-transform duration-200 hover:-translate-y-1 sm:p-8">
+          <article className="flex h-full flex-col justify-between gap-4 rounded-[24px] border-[1.5px] border-black bg-[#f7f7f9] p-4 text-black shadow-[8px_10px_0_#d4d7de] transition-transform duration-200 hover:-translate-y-1 sm:gap-5 sm:rounded-[30px] sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#fb4903] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] text-white uppercase">
@@ -234,7 +237,7 @@ export function ReachwaveBeforeAfter() {
 
         {/* AFTER: Physical Reachwave Autopilot Card */}
         {showAfter && (
-          <article className="flex h-full flex-col justify-between gap-5 rounded-[30px] border-[1.5px] border-black bg-[#0a0f1c] p-6 text-white shadow-[8px_10px_0_#4da2ff] transition-transform duration-200 hover:-translate-y-1 sm:p-8">
+          <article className="flex h-full flex-col justify-between gap-4 rounded-[24px] border-[1.5px] border-black bg-[#0a0f1c] p-4 text-white shadow-[8px_10px_0_#4da2ff] transition-transform duration-200 hover:-translate-y-1 sm:gap-5 sm:rounded-[30px] sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#55db9c] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] text-black uppercase">

@@ -141,13 +141,13 @@ export default function HomePage() {
         </ScrollParallax>
 
         <ScrollHeroStage className={styles.heroContainer}>
-          <div className="relative z-[3] inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-black bg-white/95 px-3.5 py-1.5 text-[11px] font-extrabold tracking-[0.04em] text-black uppercase shadow-[0_3px_0_#000]">
-            <span className="h-2 w-2 rounded-full bg-[#0e8a4e]" aria-hidden="true" />
-            <span>Instagram Comment-to-DM Automation</span>
+          <div className="relative z-[3] inline-flex items-center justify-center gap-1.5 rounded-full border border-black bg-white/95 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.03em] text-black uppercase shadow-[0_3px_0_#000] sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.04em]">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#0e8a4e]" aria-hidden="true" />
+            <span className="whitespace-nowrap">IG Comment-to-DM</span>
             <span className="text-black/35" aria-hidden="true">
               &middot;
             </span>
-            <span className="text-[#175fd9]">Official Meta API</span>
+            <span className="whitespace-nowrap text-[#175fd9]">Official Meta API</span>
           </div>
 
           <div className={styles.heroStage}>
@@ -211,13 +211,13 @@ export default function HomePage() {
             DM instantly.
           </p>
 
-          <div className="relative z-[3] mb-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-black bg-white px-4 py-2 text-xs font-bold text-black shadow-[0_3px_0_#000]">
-            <span className="rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[11px] font-extrabold uppercase">
+          <div className="relative z-[3] mb-5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-black bg-white px-2.5 py-1.5 text-[10px] font-bold text-black shadow-[0_3px_0_#000] sm:mb-6 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+            <span className="rounded-full border border-black bg-[#ffd731] px-2 py-0.5 text-[10px] font-extrabold uppercase sm:text-[11px]">
               Comment &ldquo;LINK&rdquo;
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-black/55" aria-hidden="true" />
-            <span className="rounded-full border border-black bg-[#55db9c] px-2 py-0.5 text-[11px] font-extrabold uppercase">
-              Instant DM + CTA Button (~0.3s)
+            <ArrowRight className="h-3 w-3 shrink-0 text-black/55 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+            <span className="rounded-full border border-black bg-[#55db9c] px-2 py-0.5 text-[10px] font-extrabold uppercase sm:text-[11px]">
+              Instant DM + CTA (~0.3s)
             </span>
           </div>
 
@@ -251,7 +251,7 @@ export default function HomePage() {
             </Suspense>
           </div>
 
-          <div className="relative z-[3] mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] font-semibold text-black/70">
+          <div className="relative z-[3] mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-black/70 sm:mt-6 sm:gap-x-5 sm:gap-y-2 sm:text-[12px]">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-[#0e8a4e]" aria-hidden="true" />
               No credit card &middot; Free to start
@@ -452,9 +452,9 @@ export default function HomePage() {
           <ScrollParallax
             fromY={-14}
             toY={20}
-            className="pointer-events-none absolute inset-x-0 top-4 z-[1] h-[200px] sm:top-8 sm:h-[260px] lg:h-[340px]"
+            className="pointer-events-none absolute inset-x-0 top-32 z-[1] h-[180px] sm:top-8 sm:h-[260px] lg:h-[340px]"
           >
-            <ReachwaveBandWave variant="intro" className="top-0 opacity-90" />
+            <ReachwaveBandWave variant="intro" className="top-0 opacity-35 sm:opacity-90" />
           </ScrollParallax>
           <div className={styles.container}>
             <div className="relative z-[3] grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">

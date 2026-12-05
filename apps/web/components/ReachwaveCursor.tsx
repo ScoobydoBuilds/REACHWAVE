@@ -21,6 +21,7 @@ export function ReachwaveCursor() {
     pathname &&
       (pathname.startsWith("/dashboard") ||
         pathname.startsWith("/docs") ||
+        pathname.startsWith("/support") ||
         pathname.startsWith("/privacy") ||
         pathname.startsWith("/terms") ||
         pathname.startsWith("/sign-in") ||
