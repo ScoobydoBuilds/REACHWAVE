@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Webhook,
 } from "lucide-react";
@@ -34,6 +35,11 @@ export default function InstagramAccountPage() {
     null,
   );
   const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [showUpgradeNotice, setShowUpgradeNotice] = useState(false);
+
+  // Free tier allows 1 connected Instagram account; Pro (₹50) allows up to 5
+  const freeAccountLimit = 1;
+  const isAtFreeLimit = !isLoading && accounts.length >= freeAccountLimit;
 
   const runAccountAction = async (
     accountId: string,
@@ -84,18 +90,51 @@ export default function InstagramAccountPage() {
 
         <button
           type="button"
-          onClick={connectInstagram}
+          onClick={() => {
+            if (isAtFreeLimit) {
+              setShowUpgradeNotice(true);
+              return;
+            }
+            connectInstagram();
+          }}
           disabled={isConnectingInstagram}
           className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black/85 disabled:opacity-60"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
+          {isAtFreeLimit ? (
+            <Sparkles className="h-4 w-4 text-[#ffd731]" aria-hidden="true" />
+          ) : (
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          )}
           {isConnectingInstagram
             ? "Connecting to Meta..."
             : accounts.length === 0
               ? "Connect Instagram"
-              : "Connect Another"}
+              : isAtFreeLimit
+                ? "Upgrade to ₹50 Plan"
+                : "Connect Another"}
         </button>
       </div>
+
+      {(isAtFreeLimit || showUpgradeNotice) && (
+        <div className="flex flex-col justify-between gap-3 rounded-[22px] border-[1.5px] border-black bg-[#fff8dc] px-5 py-4 shadow-[4px_4px_0_#000] sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-black bg-[#ffd731] text-black">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-extrabold text-black">
+                Free Plan Limit Reached (1 / 1 Instagram Account)
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-black/75">
+                Upgrade to ₹50 Plan to connect up to 5 accounts with all automation features included.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-extrabold text-black">
+            ₹50 · Up to 5 Accounts
+          </span>
+        </div>
+      )}
 
       {actionError && (
         <div className="rounded-2xl border border-[#fb4903]/40 bg-[#fff3ef] px-4 py-3 text-sm font-medium text-[#b83200]">

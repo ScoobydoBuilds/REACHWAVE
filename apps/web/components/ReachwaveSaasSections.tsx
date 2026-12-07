@@ -188,6 +188,16 @@ export function ReachwaveUseCases({ headingClassName = "" }: { headingClassName?
   );
 }
 
+const PRO_INCLUDES = [
+  "Connect up to 5 Instagram Creator & Business accounts",
+  "All Posts or visual Specific Reel/Post targeting",
+  "4 keyword match modes + exclude-word filters",
+  "Custom DM templates with {{username}} + CTA button",
+  "Optional public comment auto-reply",
+  "Atomic CommentReplyLock, user cooldown & self-skip",
+  "Built-in Rule Simulator & @username Activity logs",
+];
+
 export function ReachwavePricingSection({
   headingClassName = "",
   ctaSlot,
@@ -196,7 +206,7 @@ export function ReachwavePricingSection({
   ctaSlot: ReactNode;
 }) {
   return (
-    <div className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14 lg:px-12 lg:py-24">
+    <div className="relative z-[2] mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-24">
       <ScrollReveal className="flex flex-col items-start text-left">
         <span className="inline-flex items-center rounded-full border border-black bg-[#ffd731] px-3 py-1 text-[11px] font-extrabold tracking-[0.05em] text-black uppercase">
           Simple Access
@@ -206,49 +216,95 @@ export function ReachwavePricingSection({
           <br />
           NO SURPRISES.
         </h2>
-        <p className="mt-4 max-w-[460px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
-          Start automating comments today—every keyword mode, CTA button, cooldown lock, and
-          activity log is unlocked.
+        <p className="mt-4 max-w-[560px] text-[16px] font-medium leading-[1.48] text-black/80 sm:text-[18px]">
+          Start free with 1 Instagram account, or upgrade to ₹50 to connect up to 5 accounts—every
+          keyword mode, CTA button, cooldown lock, and activity log is included.
         </p>
       </ScrollReveal>
 
-      <ScrollReveal delay={0.08}>
-        <article className="rounded-[30px] border-[1.5px] border-black bg-[#f8fbff] p-6 shadow-[7px_8px_0_#000] sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-5">
+      <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Free Tier: Creator Starter */}
+        <ScrollReveal delay={0.06} className="flex">
+          <article className="flex w-full flex-col justify-between rounded-[30px] border-[1.5px] border-black bg-[#f8fbff] p-6 shadow-[7px_8px_0_#000] sm:p-8">
             <div>
-              <p className="text-xs font-extrabold tracking-[0.06em] text-[#175fd9] uppercase">
-                Creator Starter
-              </p>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-[var(--font-display)] text-[56px] font-extrabold leading-none text-black">
-                  $0
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-5">
+                <div>
+                  <p className="text-xs font-extrabold tracking-[0.06em] text-[#175fd9] uppercase">
+                    Creator Starter
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-[var(--font-display)] text-[56px] font-extrabold leading-none text-black">
+                      $0
+                    </span>
+                    <span className="text-sm font-bold text-black/60">/ free to start</span>
+                  </div>
+                </div>
+
+                <span className="rounded-full border border-black bg-[#55db9c] px-3.5 py-1 text-xs font-extrabold text-black uppercase">
+                  No Credit Card
                 </span>
-                <span className="text-sm font-bold text-black/60">/ free to start</span>
               </div>
+
+              <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {STARTER_INCLUDES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2.5 text-[13px] font-semibold text-black/85"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#55db9c] text-black">
+                      <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
+                    </span>
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            <span className="rounded-full border border-black bg-[#55db9c] px-3.5 py-1 text-xs font-extrabold text-black uppercase">
-              No Credit Card
-            </span>
-          </div>
+            <div className="mt-7 flex flex-wrap items-center gap-3">{ctaSlot}</div>
+          </article>
+        </ScrollReveal>
 
-          <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {STARTER_INCLUDES.map((feature) => (
-              <li
-                key={feature}
-                className="flex items-start gap-2.5 text-[13px] font-semibold text-black/85"
-              >
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#55db9c] text-black">
-                  <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
+        {/* Paid Tier: Creator Pro */}
+        <ScrollReveal delay={0.12} className="flex">
+          <article className="flex w-full flex-col justify-between rounded-[30px] border-[1.5px] border-black bg-[#dceeff] p-6 shadow-[7px_8px_0_#000] sm:p-8">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-5">
+                <div>
+                  <p className="text-xs font-extrabold tracking-[0.06em] text-[#175fd9] uppercase">
+                    Creator Pro
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-[var(--font-display)] text-[56px] font-extrabold leading-none text-black">
+                      ₹50
+                    </span>
+                    <span className="text-sm font-bold text-black/60">/ up to 5 accounts</span>
+                  </div>
+                </div>
+
+                <span className="rounded-full border border-black bg-[#ffd731] px-3.5 py-1 text-xs font-extrabold text-black uppercase">
+                  Up to 5 Accounts
                 </span>
-                <span>{feature}</span>
-              </li>
-            ))}
-          </ul>
+              </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">{ctaSlot}</div>
-        </article>
-      </ScrollReveal>
+              <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {PRO_INCLUDES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2.5 text-[13px] font-semibold text-black/85"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black bg-[#ffd731] text-black">
+                      <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
+                    </span>
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">{ctaSlot}</div>
+          </article>
+        </ScrollReveal>
+      </div>
     </div>
   );
 }
