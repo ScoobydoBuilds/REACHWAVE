@@ -45,8 +45,8 @@ export function ReachwaveFeaturesBento() {
     <div className="relative z-[3] grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* 1. Instant DMs — Photo-First Dark Anchor Card (6 cols) */}
       <ScrollReveal delay={0} className="flex lg:col-span-6">
-        <article className="flex w-full flex-col justify-between gap-4 rounded-[30px] border border-black bg-black p-5 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:p-6">
-        <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-[22px] border border-white/20 sm:min-h-[380px]">
+        <article className="flex w-full flex-col justify-between gap-4 rounded-[24px] border border-black bg-black p-4 text-white transition-transform duration-200 hover:-translate-y-0.5 sm:rounded-[30px] sm:p-6">
+        <div className="relative h-[260px] w-full overflow-hidden rounded-[20px] border border-white/20 sm:h-[340px] lg:h-auto lg:min-h-[380px] lg:flex-1 lg:rounded-[22px]">
           <Image
             src={creatorDmPhoto}
             alt="Creator smiling while checking automated Instagram replies on her phone"
@@ -82,24 +82,24 @@ export function ReachwaveFeaturesBento() {
         </div>
 
         {/* Compact Speed & Delivery Highlights */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
-            <p className="text-[10px] font-bold tracking-[0.04em] text-[#55db9c] uppercase">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+          <div className="rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-2 sm:rounded-2xl sm:px-3 sm:py-2.5">
+            <p className="text-[9px] font-bold tracking-[0.04em] text-[#55db9c] uppercase sm:text-[10px]">
               Speed
             </p>
-            <p className="mt-0.5 text-[12px] font-extrabold text-white">~0.3s Trigger</p>
+            <p className="mt-0.5 text-[11px] font-extrabold text-white sm:text-[12px]">~0.3s DM</p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
-            <p className="text-[10px] font-bold tracking-[0.04em] text-[#93c5fd] uppercase">
+          <div className="rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-2 sm:rounded-2xl sm:px-3 sm:py-2.5">
+            <p className="text-[9px] font-bold tracking-[0.04em] text-[#93c5fd] uppercase sm:text-[10px]">
               Action CTA
             </p>
-            <p className="mt-0.5 text-[12px] font-extrabold text-white">Text + Link Button</p>
+            <p className="mt-0.5 text-[11px] font-extrabold text-white sm:text-[12px]">Link Button</p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-2.5">
-            <p className="text-[10px] font-bold tracking-[0.04em] text-[#ffd731] uppercase">
+          <div className="rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-2 sm:rounded-2xl sm:px-3 sm:py-2.5">
+            <p className="text-[9px] font-bold tracking-[0.04em] text-[#ffd731] uppercase sm:text-[10px]">
               Thread
             </p>
-            <p className="mt-0.5 text-[12px] font-extrabold text-white">Optional Public Reply</p>
+            <p className="mt-0.5 text-[11px] font-extrabold text-white sm:text-[12px]">Public Reply</p>
           </div>
         </div>
 

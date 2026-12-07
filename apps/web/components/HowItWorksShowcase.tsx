@@ -121,22 +121,60 @@ export function HowItWorksShowcase({
   return (
     <div
       ref={containerRef}
-      className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24"
+      className="relative z-[2] mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-7 px-4 py-12 sm:gap-10 sm:px-8 sm:py-16 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12 lg:px-12 lg:py-24"
     >
       {/* Left Column: Heading + 6 Interactive Steps + CTA */}
       <div className="flex flex-col items-start text-left">
-        <h2 className={`${headingClassName} text-[clamp(48px,7.2vw,96px)] leading-[0.84]`}>
+        <h2 className={`${headingClassName} text-[clamp(44px,7.2vw,96px)] leading-[0.84]`}>
           FROM COMMENT
           <br />
           TO CONVERSATION.
         </h2>
 
-        <p className="mt-4 max-w-[480px] text-[16px] font-medium leading-[1.45] tracking-[-0.01em] text-black/80 sm:text-[17px]">
+        <p className="mt-3 max-w-[480px] text-[15px] font-medium leading-[1.45] tracking-[-0.01em] text-black/80 sm:mt-4 sm:text-[17px]">
           Six simple steps from connecting your account to tracking every delivered DM.
         </p>
 
-        {/* 6 Interactive Steps */}
-        <ol className="mt-6 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+        {/* Mobile Compact Step Picker (prevents vertical sprawl & text truncation) */}
+        <div className="mt-5 w-full sm:hidden">
+          <div
+            className="grid grid-cols-6 gap-1.5"
+            role="tablist"
+            aria-label="How Reachwave works steps"
+          >
+            {STEPS.map((step, idx) => {
+              const active = idx === activeStep;
+              return (
+                <button
+                  key={step.num}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectStep(idx)}
+                  className={`flex h-9 cursor-pointer items-center justify-center rounded-xl border text-xs font-extrabold transition-all ${
+                    active
+                      ? "border-black bg-black text-[#ffd731] shadow-[2px_2px_0_#175fd9]"
+                      : "border-black/20 bg-white text-black"
+                  }`}
+                >
+                  {step.num}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 rounded-2xl border border-black bg-[#dceeff] px-3.5 py-3 shadow-[3px_3px_0_#000]">
+            <p className="text-[14px] leading-snug font-extrabold text-black">
+              {currentStep.num}. {currentStep.title}
+            </p>
+            <p className="mt-0.5 text-[12px] leading-snug font-medium text-black/75">
+              {currentStep.subtitle}
+            </p>
+          </div>
+        </div>
+
+        {/* Tablet & Desktop 6 Interactive Steps */}
+        <ol className="mt-6 hidden w-full max-w-[540px] gap-2 sm:grid sm:grid-cols-2 lg:grid-cols-1">
           {STEPS.map((step, idx) => {
             const active = idx === activeStep;
             return (
@@ -159,10 +197,10 @@ export function HowItWorksShowcase({
                     {step.num}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-extrabold text-black sm:text-[14px]">
+                    <p className="text-[13px] leading-snug font-extrabold text-black sm:text-[14px]">
                       {step.title}
                     </p>
-                    <p className="truncate text-[11px] font-medium text-black/65">
+                    <p className="mt-0.5 text-[11px] leading-snug font-medium text-black/65">
                       {step.subtitle}
                     </p>
                   </div>
@@ -172,7 +210,7 @@ export function HowItWorksShowcase({
           })}
         </ol>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">{ctaSlot}</div>
+        <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6">{ctaSlot}</div>
       </div>
 
       {/* Right Column: Synced Live Step Preview Stage */}

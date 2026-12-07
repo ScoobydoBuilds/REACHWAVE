@@ -603,54 +603,63 @@
   .heroContainer,
   .ctaContainer,
   .footerInner {
-    padding-left: 20px;
-    padding-right: 20px;
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .container {
-    padding-top: 64px;
-    padding-bottom: 64px;
+    padding-top: 48px;
+    padding-bottom: 48px;
+  }
+
+  .ctaContainer {
+    padding-top: 56px;
+    padding-bottom: 52px;
   }
 
   .heroContainer {
-    padding-top: 44px;
-    padding-bottom: 72px;
+    padding-top: 22px;
+    padding-bottom: 48px;
   }
 
   .heroStage {
-    margin: 20px auto 34px;
-    padding: 16px 0;
+    margin: 22px auto 18px;
+    padding: 14px 0;
+  }
+
+  .heroTagline {
+    margin-bottom: 18px;
   }
 
   .stickerHeroRocket {
     display: block;
-    top: -14px;
-    left: 0;
-    transform: rotate(-11deg) scale(0.5);
+    top: -16px;
+    left: -2px;
+    transform: rotate(-11deg) scale(0.42);
     transform-origin: top left;
   }
 
   .stickerHeroComment {
     display: block;
-    top: -12px;
-    right: 0;
-    transform: rotate(9deg) scale(0.5);
+    top: -14px;
+    right: -2px;
+    transform: rotate(9deg) scale(0.42);
     transform-origin: top right;
   }
 
   .stickerHeroCheck {
     display: block;
-    bottom: -26px;
+    bottom: -20px;
     left: 2%;
-    transform: rotate(-7deg) scale(0.48);
+    transform: rotate(-7deg) scale(0.42);
     transform-origin: bottom left;
   }
 
   .stickerHeroDm {
     display: block;
-    bottom: -28px;
+    bottom: -22px;
     right: 2%;
-    transform: rotate(8deg) scale(0.48);
+    transform: rotate(8deg) scale(0.42);
     transform-origin: bottom right;
   }
 
