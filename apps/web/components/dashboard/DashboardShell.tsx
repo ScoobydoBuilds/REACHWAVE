@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   HelpCircle,
+  IndianRupee,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -56,6 +57,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Instagram Account",
     description: "OAuth connection & webhook status",
     icon: InstagramMark,
+  },
+  {
+    href: "/dashboard/pricing",
+    label: "Pricing",
+    description: "Plans & account limits",
+    icon: IndianRupee,
   },
   {
     href: "/dashboard/settings",
