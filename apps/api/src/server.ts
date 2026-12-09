@@ -3,20 +3,90 @@ dotenv.config();
 
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import { clerkMiddleware } from "@clerk/express";
+import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
 import webhookRouter from "./routes/webhook.routes.js";
 import automationRouter from "./routes/automation.routes.js";
 import instagramRouter from "./routes/instagram.routes.js";
 import activityRouter from "./routes/activity.routes.js";
+import adminRouter from "./routes/admin.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+// Trust first reverse proxy hop so req.ip and express-rate-limit cannot be spoofed via raw X-Forwarded-For
+app.set("trust proxy", 1);
+
+// Standard HTTP security headers (X-Frame-Options, X-Content-Type-Options, HSTS, etc.)
+app.use(helmet());
+
+export function getAllowedCorsOrigins(): Set<string> {
+  const raw =
+    process.env.ALLOWED_ORIGINS ||
+    process.env.FRONTEND_URL ||
+    "http://localhost:3000,http://localhost:3001";
+
+  const origins = new Set<string>();
+  for (const entry of raw.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    try {
+      origins.add(new URL(trimmed).origin);
+    } catch {
+      // Ignore malformed origin entries
+    }
+  }
+  return origins;
+}
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (getAllowedCorsOrigins().has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+const webhookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, error: "Too many webhook requests, please try again shortly" },
+});
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, error: "Too many API requests, please try again later" },
+});
+
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, error: "Too many admin requests, please slow down" },
+});
 
 // Mount webhook route with express.raw() for cryptographic signature verification
 app.use(
   "/api/webhooks",
+  webhookLimiter,
   express.raw({ type: "application/json" }),
   webhookRouter
 );
@@ -38,8 +108,8 @@ if (process.env.NODE_ENV !== "test" && (!publishableKey || !secretKey)) {
 }
 
 app.use((req, res, next) => {
-  // In test environment with simulated test identity, bypass remote token validation
-  if (process.env.NODE_ENV === "test" && req.headers["x-test-clerk-id"]) {
+  // Require BOTH NODE_ENV === "test" and ALLOW_TEST_AUTH_BYPASS === "true" for simulated test headers
+  if (isTestAuthBypassEnabled() && req.headers["x-test-clerk-id"]) {
     return next();
   }
 
@@ -53,14 +123,11 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
-// Mount automation management routes
-app.use("/api/automations", automationRouter);
-
-// Mount Instagram account connection routes
-app.use("/api/instagram", instagramRouter);
-
-// Mount automation execution activity routes
-app.use("/api/activity", activityRouter);
+// Mount authenticated API routes with rate limiting
+app.use("/api/automations", apiLimiter, automationRouter);
+app.use("/api/instagram", apiLimiter, instagramRouter);
+app.use("/api/activity", apiLimiter, activityRouter);
+app.use("/api/admin", adminLimiter, adminRouter);
 
 app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({
@@ -75,7 +142,7 @@ let server: ReturnType<typeof app.listen> | undefined;
 // Guard against auto-listen when running tests
 if (process.env.NODE_ENV !== "test") {
   server = app.listen(PORT, () => {
-    console.log(`Looply API server running on port ${PORT}`);
+    process.stdout.write(`Looply API server running on port ${PORT}\n`);
   });
 }
 

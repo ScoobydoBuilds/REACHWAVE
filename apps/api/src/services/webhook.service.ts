@@ -21,10 +21,15 @@ export interface ClerkDeletedUserData {
   [key: string]: any;
 }
 
+export interface ClerkUserProfileInput {
+  clerkId: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  imageUrl?: string | null;
+}
+
 export class WebhookService {
-  /**
-   * Helper to extract the user's primary email address
-   */
   static extractPrimaryEmail(data: ClerkUserWebhookData): string | null {
     if (!data.email_addresses || data.email_addresses.length === 0) {
       return null;
@@ -36,67 +41,56 @@ export class WebhookService {
   }
 
   /**
-   * Handles user.created:
-   * Safely and idempotently stores the Clerk user ID and profile information.
-   * Uses upsert to guard against retries or replayed webhooks.
+   * Shared idempotent Clerk profile upsert used by both Svix webhooks and auth auto-provisioning.
    */
+  static async upsertUserProfile(input: ClerkUserProfileInput) {
+    const profileFields = {
+      email: input.email,
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      imageUrl: input.imageUrl ?? null,
+    };
+
+    return await prisma.user.upsert({
+      where: { clerkId: input.clerkId },
+      update: profileFields,
+      create: {
+        clerkId: input.clerkId,
+        ...profileFields,
+      },
+    });
+  }
+
   static async handleUserCreated(data: ClerkUserWebhookData) {
     const email = this.extractPrimaryEmail(data);
     if (!email) {
       throw new Error(`Cannot create user record: missing email for Clerk user ${data.id}`);
     }
 
-    return await prisma.user.upsert({
-      where: { clerkId: data.id },
-      update: {
-        email,
-        firstName: data.first_name ?? null,
-        lastName: data.last_name ?? null,
-        imageUrl: data.image_url ?? null,
-      },
-      create: {
-        clerkId: data.id,
-        email,
-        firstName: data.first_name ?? null,
-        lastName: data.last_name ?? null,
-        imageUrl: data.image_url ?? null,
-      },
+    return await this.upsertUserProfile({
+      clerkId: data.id,
+      email,
+      firstName: data.first_name,
+      lastName: data.last_name,
+      imageUrl: data.image_url,
     });
   }
 
-  /**
-   * Handles user.updated:
-   * Synchronizes relevant profile fields (email, names, imageUrl) from Clerk.
-   */
   static async handleUserUpdated(data: ClerkUserWebhookData) {
     const email = this.extractPrimaryEmail(data);
     if (!email) {
       throw new Error(`Cannot update user record: missing email for Clerk user ${data.id}`);
     }
 
-    return await prisma.user.upsert({
-      where: { clerkId: data.id },
-      update: {
-        email,
-        firstName: data.first_name ?? null,
-        lastName: data.last_name ?? null,
-        imageUrl: data.image_url ?? null,
-      },
-      create: {
-        clerkId: data.id,
-        email,
-        firstName: data.first_name ?? null,
-        lastName: data.last_name ?? null,
-        imageUrl: data.image_url ?? null,
-      },
+    return await this.upsertUserProfile({
+      clerkId: data.id,
+      email,
+      firstName: data.first_name,
+      lastName: data.last_name,
+      imageUrl: data.image_url,
     });
   }
 
-  /**
-   * Handles user.deleted:
-   * Safely deletes the user record from PostgreSQL by clerkId.
-   * deleteMany ensures idempotency and does not throw if the record was already deleted.
-   */
   static async handleUserDeleted(data: ClerkDeletedUserData) {
     if (!data.id) {
       throw new Error("Cannot delete user: missing user id in webhook data");

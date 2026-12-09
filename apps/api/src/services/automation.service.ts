@@ -10,6 +10,39 @@ import type {
 
 export class AutomationService {
   /**
+   * Checks dmCtaUrl hostname and parent domains against the admin BlockedDomain list.
+   */
+  async assertCtaUrlNotBlocked(dmCtaUrl?: string | null): Promise<void> {
+    if (!dmCtaUrl || !dmCtaUrl.trim()) {
+      return;
+    }
+
+    let hostname: string;
+    try {
+      hostname = new URL(dmCtaUrl.trim()).hostname.toLowerCase().replace(/\.$/, "");
+    } catch {
+      const err = new Error("Invalid CTA destination URL");
+      (err as any).statusCode = 400;
+      throw err;
+    }
+
+    const blockedRows = await prisma.blockedDomain.findMany({
+      select: { domain: true },
+    });
+
+    for (const row of blockedRows) {
+      const blocked = row.domain.trim().toLowerCase().replace(/^\.+|\.+$/g, "");
+      if (blocked && (hostname === blocked || hostname.endsWith(`.${blocked}`))) {
+        const err = new Error(
+          `CTA destination domain "${hostname}" is blocked by security policy`
+        );
+        (err as any).statusCode = 400;
+        throw err;
+      }
+    }
+  }
+
+  /**
    * Verifies that the Instagram account exists and belongs to the authenticated user.
    */
   async verifyInstagramAccountOwnership(
@@ -43,6 +76,8 @@ export class AutomationService {
       (error as any).statusCode = 403;
       throw error;
     }
+
+    await this.assertCtaUrlNotBlocked(input.dmCtaUrl);
 
     const created = await prisma.automationRule.create({
       data: {
@@ -185,6 +220,10 @@ export class AutomationService {
       );
       (error as any).statusCode = 400;
       throw error;
+    }
+
+    if (input.dmCtaUrl) {
+      await this.assertCtaUrlNotBlocked(input.dmCtaUrl);
     }
 
     // 3. Update record

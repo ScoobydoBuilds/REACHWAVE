@@ -5,16 +5,32 @@ const IV_LENGTH = 12; // Standard 96-bit IV for AES-GCM
 const AUTH_TAG_LENGTH = 16; // Standard 128-bit auth tag
 
 /**
- * Derives a consistent 32-byte key from the environment configuration.
+ * Derives a consistent 32-byte key from TOKEN_ENCRYPTION_KEY.
+ * Strictly fails closed in non-test environments if TOKEN_ENCRYPTION_KEY is missing or < 32 chars.
  */
 function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.TOKEN_ENCRYPTION_KEY ||
-    process.env.META_APP_SECRET ||
-    "looply_default_dev_secret_key_32bytes_min!";
+  const raw = process.env.TOKEN_ENCRYPTION_KEY?.trim() || "";
 
-  // Use SHA-256 to ensure exactly 32 bytes regardless of secret length
-  return crypto.createHash("sha256").update(secret).digest();
+  if (!raw) {
+    if (process.env.NODE_ENV === "test") {
+      return crypto
+        .createHash("sha256")
+        .update("looply_default_test_secret_key_32bytes_min!")
+        .digest();
+    }
+    throw new Error(
+      "Missing required TOKEN_ENCRYPTION_KEY: must be at least 32 characters in non-test environments"
+    );
+  }
+
+  if (raw.length < 32) {
+    throw new Error(
+      "Weak TOKEN_ENCRYPTION_KEY: must be at least 32 characters"
+    );
+  }
+
+  // Use SHA-256 to ensure exactly 32 bytes regardless of secret length >= 32
+  return crypto.createHash("sha256").update(raw).digest();
 }
 
 /**

@@ -14,11 +14,15 @@ model User {
   firstName         String?
   lastName          String?
   imageUrl          String?
+  isSuspended       Boolean            @default(false)
+  planTier          PlanTier           @default(STARTER)
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
   instagramAccounts InstagramAccount[]
   automationRules   AutomationRule[]
+  subscriptions     Subscription[]
+  supportTickets    SupportTicket[]
 }
 
 model InstagramAccount {
@@ -130,4 +134,130 @@ model CommentReplyLock {
   createdAt          DateTime @default(now())
 
   @@index([instagramAccountId])
+}
+
+// ============================================================================
+// Admin, Billing, Support, Security & System Operations Models
+// ============================================================================
+
+enum PlanTier {
+  STARTER
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+  EXPIRED
+}
+
+model Subscription {
+  id               String             @id @default(uuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planTier         PlanTier           @default(PRO)
+  status           SubscriptionStatus @default(ACTIVE)
+  amountInr        Int                @default(50)
+  gatewayRef       String?
+  currentPeriodEnd DateTime?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model CouponCode {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  discountLabel String
+  percentOff    Int       @default(50)
+  maxUses       Int       @default(100)
+  usedCount     Int       @default(0)
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketCategory {
+  BILLING
+  WEBHOOK
+  BUG
+  ABUSE
+  FEATURE
+}
+
+model SupportTicket {
+  id         String         @id @default(uuid())
+  userId     String?
+  user       User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subject    String
+  message    String
+  status     TicketStatus   @default(OPEN)
+  priority   TicketPriority @default(MEDIUM)
+  category   TicketCategory @default(BUG)
+  adminReply String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([status])
+  @@index([userId])
+}
+
+model BlockedDomain {
+  id             String   @id @default(uuid())
+  domain         String   @unique
+  reason         String?
+  addedByClerkId String
+  createdAt      DateTime @default(now())
+}
+
+model DataDeletionRequest {
+  id           String    @id @default(uuid())
+  requestCode  String    @unique
+  targetHandle String
+  userId       String?
+  status       String    @default("PENDING") // PENDING | PURGED
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+// Append-only immutable audit log for all privileged admin actions
+model AdminAuditLog {
+  id           String   @id @default(uuid())
+  adminClerkId String
+  adminEmail   String
+  action       String
+  targetType   String
+  targetId     String
+  metadata     String?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([adminClerkId])
+}
+
+model SystemSetting {
+  key              String   @id
+  value            String
+  updatedByClerkId String?
+  updatedAt        DateTime @updatedAt
 }

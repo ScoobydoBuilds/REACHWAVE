@@ -392,9 +392,6 @@ export class MetaOAuthService {
         return { success: false, data, error: errorMessage };
       }
 
-      console.log(
-        `[Meta Subscribed Apps] Successfully subscribed account ${igUserId} to fields: ${subscribedFields}`
-      );
       return { success: true, data };
     } catch (err: any) {
       console.error(

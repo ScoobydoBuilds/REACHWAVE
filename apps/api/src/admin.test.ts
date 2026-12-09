@@ -1,0 +1,284 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { encryptToken, decryptToken } from "./lib/crypto.js";
+import { safeErrorDetails } from "./lib/http-error.js";
+import { resolvePgPoolConfig } from "./lib/prisma.js";
+import { getAdminAllowlist, isAdminClerkId } from "./middleware/admin.middleware.js";
+import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
+import {
+  addBlockedDomainSchema,
+  createAdminCouponSchema,
+  updateAdminSettingSchema,
+  updateAdminUserSchema,
+} from "./schemas/admin.schema.js";
+import { getAllowedCorsOrigins } from "./server.js";
+import { instagramWebhookService } from "./services/instagram-webhook.service.js";
+
+test("Admin allowlist is strictly fail-closed when ADMIN_CLERK_IDS is unset or empty", () => {
+  const prev = process.env.ADMIN_CLERK_IDS;
+  try {
+    delete process.env.ADMIN_CLERK_IDS;
+    assert.equal(getAdminAllowlist().size, 0);
+    assert.equal(isAdminClerkId("user_anyone"), false);
+
+    process.env.ADMIN_CLERK_IDS = "   ,  ";
+    assert.equal(getAdminAllowlist().size, 0);
+    assert.equal(isAdminClerkId("user_anyone"), false);
+  } finally {
+    if (prev === undefined) delete process.env.ADMIN_CLERK_IDS;
+    else process.env.ADMIN_CLERK_IDS = prev;
+  }
+});
+
+test("Admin allowlist permits ONLY the configured 2 Clerk IDs and denies all others", () => {
+  const prev = process.env.ADMIN_CLERK_IDS;
+  try {
+    process.env.ADMIN_CLERK_IDS = "user_founder_1, user_founder_2";
+    assert.equal(isAdminClerkId("user_founder_1"), true);
+    assert.equal(isAdminClerkId("user_founder_2"), true);
+    assert.equal(isAdminClerkId("user_random_3"), false);
+    assert.equal(isAdminClerkId(""), false);
+    assert.equal(isAdminClerkId(null), false);
+    assert.equal(isAdminClerkId(undefined), false);
+  } finally {
+    if (prev === undefined) delete process.env.ADMIN_CLERK_IDS;
+    else process.env.ADMIN_CLERK_IDS = prev;
+  }
+});
+
+test("[CRITICAL-01] crypto.ts fails closed in production when TOKEN_ENCRYPTION_KEY is missing or <32 chars and ignores META_APP_SECRET", () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevKey = process.env.TOKEN_ENCRYPTION_KEY;
+  const prevMeta = process.env.META_APP_SECRET;
+
+  try {
+    process.env.NODE_ENV = "production";
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.META_APP_SECRET = "meta_secret_over_32_characters_long_should_not_be_used";
+
+    assert.throws(
+      () => encryptToken("secret_suat_token"),
+      /Missing required TOKEN_ENCRYPTION_KEY/
+    );
+
+    process.env.TOKEN_ENCRYPTION_KEY = "too_short_key";
+    assert.throws(
+      () => encryptToken("secret_suat_token"),
+      /Weak TOKEN_ENCRYPTION_KEY/
+    );
+
+    process.env.TOKEN_ENCRYPTION_KEY = "prod_valid_32_byte_minimum_encryption_key_99!";
+    const ct = encryptToken("secret_suat_token");
+    assert.equal(decryptToken(ct), "secret_suat_token");
+  } finally {
+    process.env.NODE_ENV = prevNodeEnv;
+    if (prevKey === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
+    else process.env.TOKEN_ENCRYPTION_KEY = prevKey;
+    if (prevMeta === undefined) delete process.env.META_APP_SECRET;
+    else process.env.META_APP_SECRET = prevMeta;
+  }
+});
+
+test("[HIGH-02] CORS allowlist extracts exact origins and excludes untrusted third-party origins", () => {
+  const prevAllowed = process.env.ALLOWED_ORIGINS;
+  const prevFrontend = process.env.FRONTEND_URL;
+
+  try {
+    delete process.env.ALLOWED_ORIGINS;
+    process.env.FRONTEND_URL = "https://app.reachwave.in/dashboard?connected=true";
+
+    const origins = getAllowedCorsOrigins();
+    assert.equal(origins.has("https://app.reachwave.in"), true);
+    assert.equal(origins.has("https://evil.example"), false);
+  } finally {
+    if (prevAllowed === undefined) delete process.env.ALLOWED_ORIGINS;
+    else process.env.ALLOWED_ORIGINS = prevAllowed;
+    if (prevFrontend === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = prevFrontend;
+  }
+});
+
+test("[HIGH-04] Admin Zod schemas enforce strict whitelists, bounds, and domain normalization", () => {
+  assert.equal(
+    updateAdminSettingSchema.safeParse({ key: "arbitraryKey", value: "true" }).success,
+    false
+  );
+  assert.equal(
+    updateAdminSettingSchema.safeParse({ key: "pauseOutboundDms", value: "yes" }).success,
+    false
+  );
+  assert.equal(
+    updateAdminSettingSchema.safeParse({ key: "pauseOutboundDms", value: "true" }).success,
+    true
+  );
+
+  assert.equal(
+    createAdminCouponSchema.safeParse({ code: "bad", percentOff: 250 }).success,
+    false
+  );
+  const validCoupon = createAdminCouponSchema.safeParse({ code: "launch50", percentOff: 50 });
+  assert.equal(validCoupon.success, true);
+  if (validCoupon.success) {
+    assert.equal(validCoupon.data.code, "LAUNCH50");
+  }
+
+  const parsedDomain = addBlockedDomainSchema.safeParse({
+    domain: "https://Sub.Evil-Links.XYZ/phish?x=1",
+  });
+  assert.equal(parsedDomain.success, true);
+  if (parsedDomain.success) {
+    assert.equal(parsedDomain.data.domain, "sub.evil-links.xyz");
+  }
+  assert.equal(addBlockedDomainSchema.safeParse({ domain: "not a domain" }).success, false);
+
+  assert.equal(
+    updateAdminUserSchema.safeParse({ isSuspended: true, role: "SUPER_ADMIN" }).success,
+    false
+  );
+});
+
+test("[HIGH-03 & MEDIUM-03] Committed admin Prisma migration enables RLS across all 12 public tables", () => {
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const migrationPath = path.resolve(
+    currentDir,
+    "../prisma/migrations/20261209225500_add_admin_panel/migration.sql"
+  );
+  assert.equal(fs.existsSync(migrationPath), true);
+
+  const sql = fs.readFileSync(migrationPath, "utf8");
+  const expectedTables = [
+    "User",
+    "InstagramAccount",
+    "AutomationRule",
+    "AutomationExecution",
+    "CommentReplyLock",
+    "Subscription",
+    "CouponCode",
+    "SupportTicket",
+    "BlockedDomain",
+    "DataDeletionRequest",
+    "AdminAuditLog",
+    "SystemSetting",
+  ];
+
+  for (const table of expectedTables) {
+    assert.match(
+      sql,
+      new RegExp(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`),
+      `Expected RLS enabled for ${table}`
+    );
+  }
+});
+
+test("resolvePgPoolConfig ALWAYS enforces strict TLS (rejectUnauthorized is never false) and supports DB_SSL_CA_PATH", () => {
+  const sampleUrl =
+    "postgresql://postgres.ref:Pass%401@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require&sslrootcert=old.pem&uselibpqcompat=true";
+
+  // 1. Across every environment without custom CA, enforces sslmode=verify-full and never sets rejectUnauthorized: false
+  for (const nodeEnv of ["development", "test", "staging", "production"]) {
+    const cfg = resolvePgPoolConfig(sampleUrl, {
+      NODE_ENV: nodeEnv,
+      DB_SSL_ALLOW_SELF_SIGNED: "true",
+    } as NodeJS.ProcessEnv);
+
+    assert.ok(cfg.connectionString?.includes("sslmode=verify-full"));
+    assert.equal(cfg.connectionString?.includes("uselibpqcompat"), false);
+    if (typeof cfg.ssl === "object" && cfg.ssl !== null) {
+      assert.notEqual(cfg.ssl.rejectUnauthorized, false);
+    }
+  }
+
+  // 2. With DB_SSL_CA_PATH, loads CA file, strips sslmode/sslrootcert, and enforces rejectUnauthorized: true
+  const tmpCaFile = path.join(os.tmpdir(), `reachwave-test-ca-${process.pid}.pem`);
+  const mockPem = "-----BEGIN CERTIFICATE-----\nMIIB_MOCK_SUPABASE_CA\n-----END CERTIFICATE-----\n";
+  fs.writeFileSync(tmpCaFile, mockPem, "utf8");
+  try {
+    const caCfg = resolvePgPoolConfig(sampleUrl, {
+      NODE_ENV: "development",
+      DB_SSL_CA_PATH: tmpCaFile,
+    } as NodeJS.ProcessEnv);
+
+    assert.equal(caCfg.connectionString?.includes("sslmode="), false);
+    assert.equal(caCfg.connectionString?.includes("sslrootcert="), false);
+    assert.equal(caCfg.connectionString?.includes("uselibpqcompat="), false);
+    assert.deepEqual(caCfg.ssl, {
+      ca: mockPem,
+      rejectUnauthorized: true,
+    });
+  } finally {
+    fs.unlinkSync(tmpCaFile);
+  }
+
+  // 3. Plain localhost URL without sslmode stays non-TLS
+  const localCfg = resolvePgPoolConfig(
+    "postgresql://postgres:postgres@localhost:5432/looply_dev",
+    { NODE_ENV: "development" } as NodeJS.ProcessEnv
+  );
+  assert.equal(
+    localCfg.connectionString,
+    "postgresql://postgres:postgres@localhost:5432/looply_dev"
+  );
+});
+
+test("[MEDIUM-01, MEDIUM-04 & LOW-01] Tier 2 error redaction, constant-time challenge verify, and test auth bypass gate", () => {
+  // 1. safeErrorDetails omits raw details in production
+  const prevEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "production";
+    assert.deepEqual(safeErrorDetails(new Error("Prisma secret host leak")), {});
+
+    process.env.NODE_ENV = "development";
+    assert.deepEqual(safeErrorDetails(new Error("Dev detail")), { details: "Dev detail" });
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+
+  // 2. isTestAuthBypassEnabled requires BOTH NODE_ENV=test and ALLOW_TEST_AUTH_BYPASS=true
+  assert.equal(
+    isTestAuthBypassEnabled({ NODE_ENV: "test" } as NodeJS.ProcessEnv),
+    false
+  );
+  assert.equal(
+    isTestAuthBypassEnabled({
+      NODE_ENV: "production",
+      ALLOW_TEST_AUTH_BYPASS: "true",
+    } as NodeJS.ProcessEnv),
+    false
+  );
+  assert.equal(
+    isTestAuthBypassEnabled({
+      NODE_ENV: "test",
+      ALLOW_TEST_AUTH_BYPASS: "true",
+    } as NodeJS.ProcessEnv),
+    true
+  );
+
+  // 3. Constant-time Meta webhook challenge verification
+  const prevToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+  try {
+    process.env.META_WEBHOOK_VERIFY_TOKEN = "my_secret_verify_token";
+    assert.deepEqual(
+      instagramWebhookService.verifySubscriptionChallenge(
+        "subscribe",
+        "my_secret_verify_token",
+        "123456"
+      ),
+      { isValid: true, challenge: "123456" }
+    );
+    assert.deepEqual(
+      instagramWebhookService.verifySubscriptionChallenge(
+        "subscribe",
+        "wrong_token",
+        "123456"
+      ),
+      { isValid: false }
+    );
+  } finally {
+    if (prevToken === undefined) delete process.env.META_WEBHOOK_VERIFY_TOKEN;
+    else process.env.META_WEBHOOK_VERIFY_TOKEN = prevToken;
+  }
+});

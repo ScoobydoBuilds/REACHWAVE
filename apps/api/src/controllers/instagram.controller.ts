@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { safeErrorDetails, sendServerError } from "../lib/http-error.js";
 import { metaOAuthService } from "../services/meta-oauth.service.js";
 import { instagramAccountService } from "../services/instagram-account.service.js";
 
@@ -25,11 +26,7 @@ export class InstagramController {
         redirectUri: metaOAuthService.getRedirectUri(),
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to generate Instagram authorization URL",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "InstagramConnectUrl", "Failed to generate Instagram authorization URL", error);
     }
   }
 
@@ -48,11 +45,7 @@ export class InstagramController {
       const { url } = metaOAuthService.getAuthorizationUrl(user.id);
       res.redirect(url);
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to redirect to Instagram authorization",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "InstagramAuthorize", "Failed to redirect to Instagram authorization", error);
     }
   }
 
@@ -97,11 +90,15 @@ export class InstagramController {
         message: "Instagram account connected successfully",
         data: result.accounts,
       });
-    } catch (error) {
-      res.status(400).json({
+    } catch (error: any) {
+      const status =
+        error?.statusCode === 409 || error?.statusCode === 403
+          ? error.statusCode
+          : 400;
+      res.status(status).json({
         success: false,
         error: "Failed to process Instagram authorization callback",
-        details: error instanceof Error ? error.message : "Unknown error",
+        ...safeErrorDetails(error),
       });
     }
   }
@@ -135,7 +132,7 @@ export class InstagramController {
       res.status(400).json({
         success: false,
         error: "Failed to refresh Instagram access token",
-        details: error instanceof Error ? error.message : "Unknown error",
+        ...safeErrorDetails(error),
       });
     }
   }
@@ -160,11 +157,7 @@ export class InstagramController {
         data: accounts,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to retrieve connected Instagram accounts",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "InstagramListAccounts", "Failed to retrieve connected Instagram accounts", error);
     }
   }
 
@@ -201,11 +194,7 @@ export class InstagramController {
         message: "Instagram account disconnected successfully",
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to disconnect Instagram account",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "InstagramDisconnect", "Failed to disconnect Instagram account", error);
     }
   }
 
@@ -243,11 +232,7 @@ export class InstagramController {
         state: reconnectData.state,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to generate reconnection authorization URL",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "InstagramReconnect", "Failed to generate reconnection authorization URL", error);
     }
   }
 
@@ -289,7 +274,7 @@ export class InstagramController {
       res.status(400).json({
         success: false,
         error: "Failed to retry webhook subscription",
-        details: error instanceof Error ? error.message : "Unknown error",
+        ...safeErrorDetails(error),
       });
     }
   }
@@ -333,6 +318,10 @@ export class InstagramController {
       });
     } catch (error: any) {
       const status = typeof error?.statusCode === "number" ? error.statusCode : 500;
+      if (status >= 500) {
+        sendServerError(res, "InstagramListMedia", "Failed to load Instagram media", error, status);
+        return;
+      }
       res.status(status).json({
         success: false,
         error: error instanceof Error ? error.message : "Failed to load Instagram media",

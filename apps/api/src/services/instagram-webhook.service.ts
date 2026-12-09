@@ -67,7 +67,10 @@ export class InstagramWebhookService {
       return { isValid: false };
     }
 
-    if (mode === "subscribe" && verifyToken === expectedToken) {
+    const expectedDigest = crypto.createHash("sha256").update(expectedToken, "utf8").digest();
+    const providedDigest = crypto.createHash("sha256").update(verifyToken, "utf8").digest();
+
+    if (mode === "subscribe" && crypto.timingSafeEqual(providedDigest, expectedDigest)) {
       return { isValid: true, challenge };
     }
 
@@ -87,6 +90,12 @@ export class InstagramWebhookService {
     const historyStore = new PrismaExecutionHistoryStore(prisma);
     const results: ProcessWebhookResult["results"] = [];
     let processedComments = 0;
+
+    const pauseSetting = await prisma.systemSetting.findUnique({
+      where: { key: "pauseOutboundDms" },
+      select: { value: true },
+    });
+    const isOutboundPaused = pauseSetting?.value === "true";
 
     for (const entry of payload.entry) {
       if (!entry.id) {
@@ -108,12 +117,14 @@ export class InstagramWebhookService {
       // 1. Resolve connected Instagram account by Meta Scoped Account ID (entry.id)
       const account = await prisma.instagramAccount.findUnique({
         where: { instagramId: entry.id },
+        include: {
+          user: {
+            select: { isSuspended: true },
+          },
+        },
       });
 
-      if (!account || !account.isActive) {
-        console.log(
-          `[Instagram Webhook] Ignored event for unknown or inactive account: ${entry.id}`
-        );
+      if (!account || !account.isActive || account.user?.isSuspended) {
         continue;
       }
 
@@ -126,9 +137,6 @@ export class InstagramWebhookService {
       });
 
       if (dbRules.length === 0) {
-        console.log(
-          `[Instagram Webhook] No active automation rules for account @${account.username}`
-        );
         continue;
       }
 
@@ -173,6 +181,31 @@ export class InstagramWebhookService {
           }
 
           if (evaluationResult.executionStatus === "ELIGIBLE" && evaluationResult.selectedRule) {
+            // Global admin emergency kill switch: halt outbound Meta Send API calls
+            if (isOutboundPaused) {
+              await prisma.automationExecution.updateMany({
+                where: {
+                  commentId: normalizedComment.commentId,
+                  automationRuleId: evaluationResult.selectedRule.id,
+                },
+                data: {
+                  status: "SKIPPED",
+                  skipReason: "OUTBOUND_DMS_PAUSED",
+                },
+              });
+              await prisma.commentReplyLock.deleteMany({
+                where: { commentId: normalizedComment.commentId },
+              });
+              processedComments++;
+              results.push({
+                commentId: normalizedComment.commentId,
+                status: "SKIPPED",
+                ruleId: evaluationResult.selectedRule.id,
+                skipReason: "OUTBOUND_DMS_PAUSED",
+              });
+              continue;
+            }
+
             // Verify access token exists
             if (!account.accessTokenEncrypted) {
               console.error(
@@ -277,10 +310,6 @@ export class InstagramWebhookService {
                   status: "SUCCESS",
                   ruleId: evaluationResult.selectedRule.id,
                 });
-
-                console.log(
-                  `[Instagram Webhook] Successfully sent private reply for comment ${normalizedComment.commentId} (message_id: ${replyResult.messageId})`
-                );
               } else {
                 // Unexpected response missing message_id: treated as uncertain delivery
                 await prisma.automationExecution.updateMany({
@@ -397,12 +426,6 @@ export class InstagramWebhookService {
               ruleId: evaluationResult.selectedRule?.id,
               skipReason: evaluationResult.skipReason,
             });
-
-            console.log(
-              `[Instagram Webhook] Skipped comment ${normalizedComment.commentId} for @${account.username}: ${evaluationResult.executionStatus}${
-                evaluationResult.skipReason ? ` (${evaluationResult.skipReason})` : ""
-              }`
-            );
           }
         } catch (commentErr: any) {
           console.error(

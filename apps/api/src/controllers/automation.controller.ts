@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { sendServerError } from "../lib/http-error.js";
 import { automationService } from "../services/automation.service.js";
 
 export class AutomationController {
@@ -29,11 +30,7 @@ export class AutomationController {
         res.status(403).json({ success: false, error: error.message });
         return;
       }
-      res.status(500).json({
-        success: false,
-        error: "Failed to create automation rule",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationCreate", "Failed to create automation rule", error);
     }
   }
 
@@ -66,11 +63,7 @@ export class AutomationController {
         data: rules,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to retrieve automation rules",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationList", "Failed to retrieve automation rules", error);
     }
   }
 
@@ -106,11 +99,7 @@ export class AutomationController {
         data: rule,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to retrieve automation rule",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationGetOne", "Failed to retrieve automation rule", error);
     }
   }
 
@@ -160,11 +149,7 @@ export class AutomationController {
         res.status(403).json({ success: false, error: error.message });
         return;
       }
-      res.status(500).json({
-        success: false,
-        error: "Failed to update automation rule",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationUpdate", "Failed to update automation rule", error);
     }
   }
 
@@ -200,11 +185,7 @@ export class AutomationController {
         message: "Automation rule deleted successfully",
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to delete automation rule",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationDelete", "Failed to delete automation rule", error);
     }
   }
 
@@ -247,11 +228,7 @@ export class AutomationController {
         engineRule: result.engineRule,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to update automation status",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationStatus", "Failed to update automation status", error);
     }
   }
 
@@ -281,11 +258,7 @@ export class AutomationController {
         res.status(403).json({ success: false, error: error.message });
         return;
       }
-      res.status(500).json({
-        success: false,
-        error: "Failed to simulate automation rules",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "AutomationSimulate", "Failed to simulate automation rules", error);
     }
   }
 }

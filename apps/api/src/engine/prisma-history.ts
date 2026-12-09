@@ -73,9 +73,6 @@ export class PrismaExecutionHistoryStore implements IExecutionHistoryStore {
     } catch (lockErr: any) {
       if (lockErr.code === "P2002") {
         // Comment is already locked/executed by another rule or concurrent webhook delivery
-        console.log(
-          `[Prisma History] Atomic CommentReplyLock collision for comment ${record.commentId}. Duplicate prevented.`
-        );
         const err = new Error("DUPLICATE_COMMENT");
         (err as any).code = "DUPLICATE_COMMENT";
         throw err;

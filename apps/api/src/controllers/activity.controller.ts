@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type { ExecutionStatus } from "../generated/prisma/client.js";
+import { sendServerError } from "../lib/http-error.js";
 import { activityService } from "../services/activity.service.js";
 
 const VALID_STATUSES = new Set<ExecutionStatus>([
@@ -74,11 +75,7 @@ export class ActivityController {
         data: result.items,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: "Failed to retrieve automation activity logs",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
+      sendServerError(res, "ActivityList", "Failed to retrieve automation activity logs", error);
     }
   }
 }

@@ -23,8 +23,8 @@ export async function handleInstagramVerification(
   );
 
   if (result.isValid && result.challenge !== undefined) {
-    // Meta requires the raw challenge string to be returned with HTTP 200
-    res.status(200).send(result.challenge);
+    // Meta requires the raw challenge string to be returned as plain text with HTTP 200
+    res.status(200).type("text/plain").send(result.challenge);
     return;
   }
 

@@ -39,6 +39,41 @@ export class InstagramAccountService {
       );
     }
 
+    const incomingIgIds = igAccounts.map((a) => a.id);
+
+    // 4a. Block cross-tenant takeover if any incoming instagramId is already owned by another Reachwave user
+    const existingMatches = await prisma.instagramAccount.findMany({
+      where: { instagramId: { in: incomingIgIds } },
+      select: { instagramId: true, userId: true },
+    });
+
+    const conflictingMatch = existingMatches.find((row) => row.userId !== userId);
+    if (conflictingMatch) {
+      const conflictError = new Error(
+        "Conflict: This Instagram account is already connected to another Reachwave user."
+      );
+      (conflictError as any).statusCode = 409;
+      throw conflictError;
+    }
+
+    // 4b. Enforce planTier account limits (STARTER = 1, PRO = 5)
+    const existingUserAccounts = await prisma.instagramAccount.findMany({
+      where: { userId },
+      select: { instagramId: true },
+    });
+    const combinedDistinctIds = new Set<string>([
+      ...existingUserAccounts.map((a) => a.instagramId),
+      ...incomingIgIds,
+    ]);
+    const maxAccounts = user.planTier === "PRO" ? 5 : 1;
+    if (combinedDistinctIds.size > maxAccounts) {
+      const limitError = new Error(
+        `Plan limit reached: ${user.planTier} plan allows up to ${maxAccounts} Instagram account(s).`
+      );
+      (limitError as any).statusCode = 403;
+      throw limitError;
+    }
+
     // System User Access Tokens typically do not expire unless expires_in is explicitly returned
     const tokenExpiresAt = tokenResponse.expiresIn
       ? new Date(Date.now() + tokenResponse.expiresIn * 1000)
