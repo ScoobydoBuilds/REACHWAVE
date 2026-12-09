@@ -25,6 +25,24 @@ export class InstagramAccountService {
       throw new Error("Target user account not found in database");
     }
 
+    if (user.isSuspended) {
+      const suspendedErr = new Error("Forbidden: Your account has been suspended");
+      (suspendedErr as any).statusCode = 403;
+      throw suspendedErr;
+    }
+
+    const systemFlags = await prisma.systemSetting.findMany({
+      where: { key: { in: ["maintenanceMode", "allowNewIgConnections"] } },
+    });
+    const flagMap = new Map(systemFlags.map((f) => [f.key, f.value]));
+    if (flagMap.get("maintenanceMode") === "true" || flagMap.get("allowNewIgConnections") === "false") {
+      const maintErr = new Error(
+        "New Instagram connections are temporarily paused by platform administration."
+      );
+      (maintErr as any).statusCode = 503;
+      throw maintErr;
+    }
+
     // 3. Exchange authorization code for System User Access Token
     const tokenResponse = await metaOAuthService.exchangeCodeForToken(code);
 

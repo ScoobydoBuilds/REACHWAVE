@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,6 +21,10 @@ import { ApiError, type InstagramAccount } from "../../../lib/api";
 export default function InstagramAccountPage() {
   const {
     accounts,
+    planTier,
+    accountLimit,
+    allowNewIgConnections,
+    maintenanceMode,
     isLoading,
     connectInstagram,
     reconnectInstagram,
@@ -37,9 +42,9 @@ export default function InstagramAccountPage() {
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [showUpgradeNotice, setShowUpgradeNotice] = useState(false);
 
-  // Free tier allows 1 connected Instagram account; Pro (₹50) allows up to 5
-  const freeAccountLimit = 1;
-  const isAtFreeLimit = !isLoading && accounts.length >= freeAccountLimit;
+  // Dynamically enforced from User.planTier: STARTER = 1, PRO = 5
+  const isAtPlanLimit = !isLoading && accounts.length >= accountLimit;
+  const connectionsPaused = maintenanceMode || !allowNewIgConnections;
 
   const runAccountAction = async (
     accountId: string,
@@ -79,6 +84,12 @@ export default function InstagramAccountPage() {
       {/* Header Banner */}
       <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-black/10 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
         <div>
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-black bg-[#ffd731] px-3 py-0.5 text-[11px] font-extrabold text-black uppercase">
+            <span>
+              {planTier === "PRO" ? "Creator Pro" : "Creator Starter"} · {accounts.length} /{" "}
+              {accountLimit} {accountLimit === 1 ? "Account" : "Accounts"}
+            </span>
+          </div>
           <h2 className="text-lg font-extrabold text-black">
             Instagram Professional Connection
           </h2>
@@ -91,31 +102,35 @@ export default function InstagramAccountPage() {
         <button
           type="button"
           onClick={() => {
-            if (isAtFreeLimit) {
+            if (isAtPlanLimit) {
               setShowUpgradeNotice(true);
               return;
             }
             connectInstagram();
           }}
-          disabled={isConnectingInstagram}
+          disabled={isConnectingInstagram || connectionsPaused}
           className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black/85 disabled:opacity-60"
         >
-          {isAtFreeLimit ? (
+          {isAtPlanLimit ? (
             <Sparkles className="h-4 w-4 text-[#ffd731]" aria-hidden="true" />
           ) : (
             <Plus className="h-4 w-4" aria-hidden="true" />
           )}
-          {isConnectingInstagram
-            ? "Connecting to Meta..."
-            : accounts.length === 0
-              ? "Connect Instagram"
-              : isAtFreeLimit
-                ? "Upgrade to ₹50 Plan"
-                : "Connect Another"}
+          {connectionsPaused
+            ? "Connections Paused"
+            : isConnectingInstagram
+              ? "Connecting to Meta..."
+              : accounts.length === 0
+                ? "Connect Instagram"
+                : isAtPlanLimit
+                  ? planTier === "PRO"
+                    ? `Pro Cap Reached (${accountLimit}/${accountLimit})`
+                    : "Upgrade to ₹50 Plan"
+                  : "Connect Another"}
         </button>
       </div>
 
-      {(isAtFreeLimit || showUpgradeNotice) && (
+      {(isAtPlanLimit || showUpgradeNotice) && (
         <div className="flex flex-col justify-between gap-3 rounded-[22px] border-[1.5px] border-black bg-[#fff8dc] px-5 py-4 shadow-[4px_4px_0_#000] sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-black bg-[#ffd731] text-black">
@@ -123,16 +138,25 @@ export default function InstagramAccountPage() {
             </span>
             <div>
               <p className="text-sm font-extrabold text-black">
-                Free Plan Limit Reached (1 / 1 Instagram Account)
+                {planTier === "PRO"
+                  ? `Creator Pro Limit Reached (${accounts.length} / ${accountLimit} Instagram Accounts)`
+                  : `Starter Plan Limit Reached (${accounts.length} / ${accountLimit} Instagram Account)`}
               </p>
               <p className="mt-0.5 text-xs font-medium text-black/75">
-                Upgrade to ₹50 Plan to connect up to 5 accounts with all automation features included.
+                {planTier === "PRO"
+                  ? "Disconnect an existing handle if you need to replace it with another account."
+                  : "Upgrade to Creator Pro (₹50) or redeem a promo code on the Pricing page to connect up to 5 accounts."}
               </p>
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-extrabold text-black">
-            ₹50 · Up to 5 Accounts
-          </span>
+          {planTier !== "PRO" && (
+            <Link
+              href="/dashboard/pricing"
+              className="inline-flex shrink-0 items-center rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-[#ffd731]"
+            >
+              Go to Pricing →
+            </Link>
+          )}
         </div>
       )}
 

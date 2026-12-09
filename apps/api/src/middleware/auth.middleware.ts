@@ -88,6 +88,7 @@ export async function requireUser(
     if (user.isSuspended && !isAdminClerkId(clerkId)) {
       res.status(403).json({
         success: false,
+        code: "ACCOUNT_SUSPENDED",
         error: "Forbidden: Your account has been suspended",
       });
       return;

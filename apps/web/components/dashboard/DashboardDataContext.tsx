@@ -135,6 +135,12 @@ interface DashboardContextValue {
   activity: ActivityExecution[];
   activitySummary: ActivitySummary;
   ruleStats: Record<string, RuleActivityStats>;
+  planTier: "STARTER" | "PRO";
+  accountLimit: number;
+  maintenanceMode: boolean;
+  broadcastBanner: string | null;
+  allowNewIgConnections: boolean;
+  isAccountSuspended: boolean;
   isLoading: boolean;
   isRefreshing: boolean;
   isConnectingInstagram: boolean;
@@ -145,6 +151,7 @@ interface DashboardContextValue {
   clearSuccessBanner: () => void;
   setSuccessBanner: (msg: string | null) => void;
   refreshAll: () => Promise<void>;
+  redeemCouponCode: (code: string) => Promise<void>;
   connectInstagram: () => Promise<void>;
   reconnectInstagram: (accountId: string) => Promise<void>;
   refreshAccountToken: (accountId: string) => Promise<InstagramAccount>;
@@ -186,6 +193,8 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
     deleteAutomation,
     getActivity,
     getApiHealth,
+    getAccountStatus,
+    redeemCoupon,
   } = useApiClient();
 
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -195,6 +204,12 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<ActivityExecution[]>([]);
   const [activitySummary, setActivitySummary] = useState<ActivitySummary>(EMPTY_SUMMARY);
   const [ruleStats, setRuleStats] = useState<Record<string, RuleActivityStats>>({});
+  const [planTier, setPlanTier] = useState<"STARTER" | "PRO">("STARTER");
+  const [accountLimit, setAccountLimit] = useState<number>(1);
+  const [maintenanceMode, setMaintenanceMode] = useState<boolean>(false);
+  const [broadcastBanner, setBroadcastBanner] = useState<string | null>(null);
+  const [allowNewIgConnections, setAllowNewIgConnections] = useState<boolean>(true);
+  const [isAccountSuspended, setIsAccountSuspended] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isConnectingInstagram, setIsConnectingInstagram] = useState(false);
@@ -244,18 +259,28 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
         }
         setErrorDetails(null);
 
-        const [fetchedAccounts, fetchedAutomations, activityRes] = await Promise.all([
+        const [fetchedAccounts, fetchedAutomations, activityRes, accountStatus] = await Promise.all([
           getConnectedAccounts(),
           getAutomations(),
           getActivity({ limit: 50 }),
+          getAccountStatus(),
         ]);
 
+        setIsAccountSuspended(false);
         setAccounts(fetchedAccounts);
         setAutomations(fetchedAutomations);
         setActivity(activityRes.data || []);
         setActivitySummary(activityRes.summary || EMPTY_SUMMARY);
         setRuleStats(activityRes.byRule || {});
+        setPlanTier(accountStatus.planTier);
+        setAccountLimit(accountStatus.accountLimit);
+        setMaintenanceMode(accountStatus.maintenanceMode);
+        setBroadcastBanner(accountStatus.broadcastBanner);
+        setAllowNewIgConnections(accountStatus.allowNewIgConnections);
       } catch (err) {
+        if (err instanceof ApiError && err.code === "ACCOUNT_SUSPENDED") {
+          setIsAccountSuspended(true);
+        }
         await reportError(
           err,
           "Failed to load dashboard data from API.",
@@ -267,6 +292,7 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       }
     },
     [
+      getAccountStatus,
       getActivity,
       getAutomations,
       getConnectedAccounts,
@@ -275,6 +301,17 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       reportError,
       user,
     ],
+  );
+
+  const redeemCouponCode = useCallback(
+    async (code: string) => {
+      const res = await redeemCoupon(code);
+      setPlanTier(res.planTier);
+      setAccountLimit(res.accountLimit);
+      setSuccessBanner(res.message);
+      await fetchAllData(true);
+    },
+    [fetchAllData, redeemCoupon],
   );
 
   useEffect(() => {
@@ -443,6 +480,12 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       activity,
       activitySummary,
       ruleStats,
+      planTier,
+      accountLimit,
+      maintenanceMode,
+      broadcastBanner,
+      allowNewIgConnections,
+      isAccountSuspended,
       isLoading,
       isRefreshing,
       isConnectingInstagram,
@@ -453,6 +496,7 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       clearSuccessBanner: () => setSuccessBanner(null),
       setSuccessBanner,
       refreshAll,
+      redeemCouponCode,
       connectInstagram,
       reconnectInstagram,
       refreshAccountToken,
@@ -471,9 +515,12 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       accounts,
+      accountLimit,
       activity,
       activitySummary,
+      allowNewIgConnections,
       automations,
+      broadcastBanner,
       clearError,
       closeModal,
       connectInstagram,
@@ -482,14 +529,18 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       duplicateDraft,
       editingRule,
       errorDetails,
+      isAccountSuspended,
       isConnectingInstagram,
       isLoading,
       isRefreshing,
+      maintenanceMode,
       modalOpen,
       openCreateModal,
       openDuplicateModal,
       openEditModal,
+      planTier,
       reconnectInstagram,
+      redeemCouponCode,
       refreshAccountToken,
       refreshAll,
       retryWebhookSetup,

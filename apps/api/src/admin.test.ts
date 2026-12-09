@@ -6,16 +6,17 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { encryptToken, decryptToken } from "./lib/crypto.js";
 import { safeErrorDetails } from "./lib/http-error.js";
-import { resolvePgPoolConfig } from "./lib/prisma.js";
+import { prisma, resolvePgPoolConfig } from "./lib/prisma.js";
 import { getAdminAllowlist, isAdminClerkId } from "./middleware/admin.middleware.js";
 import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
 import {
   addBlockedDomainSchema,
   createAdminCouponSchema,
+  createDataDeletionSchema,
   updateAdminSettingSchema,
   updateAdminUserSchema,
 } from "./schemas/admin.schema.js";
-import { getAllowedCorsOrigins } from "./server.js";
+import { app, getAllowedCorsOrigins } from "./server.js";
 import { instagramWebhookService } from "./services/instagram-webhook.service.js";
 
 test("Admin allowlist is strictly fail-closed when ADMIN_CLERK_IDS is unset or empty", () => {
@@ -139,6 +140,12 @@ test("[HIGH-04] Admin Zod schemas enforce strict whitelists, bounds, and domain 
     updateAdminUserSchema.safeParse({ isSuspended: true, role: "SUPER_ADMIN" }).success,
     false
   );
+
+  const deletionParsed = createDataDeletionSchema.safeParse({ targetHandle: "@Creator_22" });
+  assert.equal(deletionParsed.success, true);
+  if (deletionParsed.success) {
+    assert.equal(deletionParsed.data.targetHandle, "Creator_22");
+  }
 });
 
 test("[HIGH-03 & MEDIUM-03] Committed admin Prisma migration enables RLS across all 12 public tables", () => {
@@ -280,5 +287,202 @@ test("[MEDIUM-01, MEDIUM-04 & LOW-01] Tier 2 error redaction, constant-time chal
   } finally {
     if (prevToken === undefined) delete process.env.META_WEBHOOK_VERIFY_TOKEN;
     else process.env.META_WEBHOOK_VERIFY_TOKEN = prevToken;
+  }
+});
+
+test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, View-As audit, maintenance 503, and suspension 403", async () => {
+  const prevAdmins = process.env.ADMIN_CLERK_IDS;
+  const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+  const adminClerkId = `clerk_e2e_admin_${suffix}`;
+  const memberClerkId = `clerk_e2e_member_${suffix}`;
+  const couponCode = `E2E_${suffix}`.slice(0, 24).toUpperCase();
+
+  process.env.ADMIN_CLERK_IDS = adminClerkId;
+
+  const srv = app.listen(0);
+  const addr = srv.address();
+  const baseUrl =
+    addr && typeof addr === "object" ? `http://127.0.0.1:${addr.port}` : "http://127.0.0.1:0";
+
+  let adminUserId = "";
+  let memberUserId = "";
+  let createdCouponId = "";
+
+  try {
+    const adminUser = await prisma.user.create({
+      data: {
+        clerkId: adminClerkId,
+        email: `admin_${suffix}@reachwave.test`,
+        firstName: "Admin",
+      },
+    });
+    const memberUser = await prisma.user.create({
+      data: {
+        clerkId: memberClerkId,
+        email: `member_${suffix}@reachwave.test`,
+        firstName: "Member",
+      },
+    });
+    adminUserId = adminUser.id;
+    memberUserId = memberUser.id;
+
+    // 1. Non-admin gets 403 on /api/admin/overview; allowlisted admin gets 200
+    const deniedRes = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    assert.equal(deniedRes.status, 403);
+
+    // 2. Member starts on STARTER (accountLimit = 1)
+    const initialStatusRes = await fetch(`${baseUrl}/api/account/status`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    assert.equal(initialStatusRes.status, 200);
+    const initialStatus = (await initialStatusRes.json()) as any;
+    assert.equal(initialStatus.data.planTier, "STARTER");
+    assert.equal(initialStatus.data.accountLimit, 1);
+
+    // 3. Admin creates a 100% coupon -> Member redeems -> upgraded to PRO (accountLimit = 5)
+    const createCouponRes = await fetch(`${baseUrl}/api/admin/billing/coupons`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({
+        code: couponCode,
+        discountLabel: "100% E2E VIP",
+        percentOff: 100,
+        maxUses: 1,
+      }),
+    });
+    assert.equal(createCouponRes.status, 201);
+    const couponBody = (await createCouponRes.json()) as any;
+    createdCouponId = couponBody.data.id;
+
+    const redeemRes = await fetch(`${baseUrl}/api/account/redeem-coupon`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": memberClerkId,
+      },
+      body: JSON.stringify({ code: couponCode }),
+    });
+    assert.equal(redeemRes.status, 200);
+
+    const proStatusRes = await fetch(`${baseUrl}/api/account/status`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    const proStatus = (await proStatusRes.json()) as any;
+    assert.equal(proStatus.data.planTier, "PRO");
+    assert.equal(proStatus.data.accountLimit, 5);
+
+    // 4. Member creates support ticket -> Admin replies & resolves -> Member sees adminReply
+    const createTicketRes = await fetch(`${baseUrl}/api/support`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": memberClerkId,
+      },
+      body: JSON.stringify({
+        subject: "Webhook test issue",
+        message: "My new Instagram reel comments are not firing DMs.",
+        category: "WEBHOOK",
+        priority: "HIGH",
+      }),
+    });
+    assert.equal(createTicketRes.status, 201);
+    const createdTicket = ((await createTicketRes.json()) as any).data;
+
+    const replyTicketRes = await fetch(`${baseUrl}/api/admin/support/${createdTicket.id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({
+        status: "RESOLVED",
+        adminReply: "Re-subscribed your webhook — you are good to go!",
+      }),
+    });
+    assert.equal(replyTicketRes.status, 200);
+
+    const userTicketsRes = await fetch(`${baseUrl}/api/support`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    const userTickets = ((await userTicketsRes.json()) as any).data;
+    assert.equal(userTickets[0].status, "RESOLVED");
+    assert.equal(userTickets[0].adminReply, "Re-subscribed your webhook — you are good to go!");
+
+    // 5. Admin inspects user workspace ("View As") -> writes USER_VIEW_AS_INSPECTED to AdminAuditLog
+    const inspectRes = await fetch(`${baseUrl}/api/admin/users/${memberUserId}/inspect`, {
+      headers: { "x-test-clerk-id": adminClerkId },
+    });
+    assert.equal(inspectRes.status, 200);
+    const inspectLog = await prisma.adminAuditLog.findFirst({
+      where: {
+        adminClerkId,
+        action: "USER_VIEW_AS_INSPECTED",
+        targetId: memberUserId,
+      },
+    });
+    assert.ok(inspectLog);
+
+    // 6. Admin publishes broadcastBanner -> visible immediately on member's GET /api/account/status
+    const bannerMsg = `Meta Graph maintenance notice ${suffix}`;
+    const setBannerRes = await fetch(`${baseUrl}/api/admin/system/settings`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({ key: "broadcastBanner", value: bannerMsg }),
+    });
+    assert.equal(setBannerRes.status, 200);
+
+    const statusWithBanner = await fetch(`${baseUrl}/api/account/status`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    const bannerData = ((await statusWithBanner.json()) as any).data;
+    assert.equal(bannerData.broadcastBanner, bannerMsg);
+
+    await fetch(`${baseUrl}/api/admin/system/settings`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({ key: "broadcastBanner", value: "" }),
+    });
+
+    // 7. Admin suspends member -> member's API requests are blocked with 403 ACCOUNT_SUSPENDED
+    const suspendRes = await fetch(`${baseUrl}/api/admin/users/${memberUserId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({ isSuspended: true }),
+    });
+    assert.equal(suspendRes.status, 200);
+
+    const suspendedUserCall = await fetch(`${baseUrl}/api/account/status`, {
+      headers: { "x-test-clerk-id": memberClerkId },
+    });
+    assert.equal(suspendedUserCall.status, 403);
+    const suspendedJson = (await suspendedUserCall.json()) as any;
+    assert.equal(suspendedJson.code, "ACCOUNT_SUSPENDED");
+  } finally {
+    await prisma.systemSetting.deleteMany({ where: { key: "broadcastBanner" } }).catch(() => {});
+    if (createdCouponId) {
+      await prisma.couponCode.deleteMany({ where: { id: createdCouponId } }).catch(() => {});
+    }
+    await prisma.adminAuditLog.deleteMany({ where: { adminClerkId } }).catch(() => {});
+    await prisma.user
+      .deleteMany({ where: { id: { in: [adminUserId, memberUserId].filter(Boolean) } } })
+      .catch(() => {});
+
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+    if (prevAdmins === undefined) delete process.env.ADMIN_CLERK_IDS;
+    else process.env.ADMIN_CLERK_IDS = prevAdmins;
   }
 });

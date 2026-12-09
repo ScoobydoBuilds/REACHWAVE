@@ -35,6 +35,7 @@ export async function getAdminOverview(_req: Request, res: Response): Promise<vo
       totalUsers,
       newUsers7d,
       proUsers,
+      activeSubAgg,
       totalIgAccounts,
       webhookErrors,
       expiringTokens,
@@ -48,6 +49,10 @@ export async function getAdminOverview(_req: Request, res: Response): Promise<vo
       prisma.user.count(),
       prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
       prisma.user.count({ where: { planTier: "PRO" } }),
+      prisma.subscription.aggregate({
+        where: { status: "ACTIVE" },
+        _sum: { amountInr: true },
+      }),
       prisma.instagramAccount.count(),
       prisma.instagramAccount.count({ where: { webhookSetupError: { not: null } } }),
       prisma.instagramAccount.count({
@@ -70,6 +75,7 @@ export async function getAdminOverview(_req: Request, res: Response): Promise<vo
     const deliveryTotal = sent30d + failed30d;
     const deliveryRate =
       deliveryTotal > 0 ? Number(((sent30d / deliveryTotal) * 100).toFixed(1)) : 100;
+    const mrrInr = activeSubAgg._sum.amountInr ?? 0;
 
     res.status(200).json({
       success: true,
@@ -78,6 +84,7 @@ export async function getAdminOverview(_req: Request, res: Response): Promise<vo
           totalUsers,
           newUsers7d,
           proUsers,
+          mrrInr,
           totalIgAccounts,
           activeRules,
           totalRules,
@@ -140,6 +147,98 @@ export async function getAdminUsers(_req: Request, res: Response): Promise<void>
   }
 }
 
+export async function inspectAdminUser(req: Request, res: Response): Promise<void> {
+  try {
+    const id = String(req.params.id || "");
+
+    const snapshot = await prisma.$transaction(async (tx) => {
+      const targetUser = await tx.user.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          clerkId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          planTier: true,
+          isSuspended: true,
+          createdAt: true,
+          instagramAccounts: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              username: true,
+              webhookSubscribed: true,
+              webhookSetupError: true,
+              tokenExpiresAt: true,
+              isActive: true,
+            },
+          },
+          automationRules: {
+            orderBy: { createdAt: "desc" },
+            take: 25,
+            select: {
+              id: true,
+              name: true,
+              isActive: true,
+              matchType: true,
+              keywords: true,
+              dmCtaUrl: true,
+              instagramAccount: { select: { username: true } },
+            },
+          },
+          supportTickets: {
+            orderBy: { createdAt: "desc" },
+            take: 10,
+            select: {
+              id: true,
+              subject: true,
+              status: true,
+              priority: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+
+      if (!targetUser) {
+        return null;
+      }
+
+      const recentExecutions = await tx.automationExecution.findMany({
+        where: { automationRule: { userId: id } },
+        orderBy: { executedAt: "desc" },
+        take: 15,
+        select: {
+          id: true,
+          commenterUsername: true,
+          status: true,
+          skipReason: true,
+          executedAt: true,
+          automationRule: { select: { name: true } },
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: buildAuditData(req, "USER_VIEW_AS_INSPECTED", "User", id, {
+          email: targetUser.email,
+        }),
+      });
+
+      return { ...targetUser, recentExecutions };
+    });
+
+    if (!snapshot) {
+      res.status(404).json({ success: false, error: "User not found" });
+      return;
+    }
+
+    res.status(200).json({ success: true, data: snapshot });
+  } catch (error) {
+    sendServerError(res, "AdminInspectUser", "Failed to inspect user workspace", error);
+  }
+}
+
 export async function updateAdminUser(req: Request, res: Response): Promise<void> {
   try {
     const id = String(req.params.id || "");
@@ -165,6 +264,62 @@ export async function updateAdminUser(req: Request, res: Response): Promise<void
         data,
         select: { id: true, email: true, planTier: true, isSuspended: true },
       });
+
+      // Keep Subscription records & excess IG account states synchronized with admin plan changes
+      if (planTier === "PRO") {
+        const existingActive = await tx.subscription.findFirst({
+          where: { userId: id, status: "ACTIVE" },
+        });
+        if (!existingActive) {
+          await tx.subscription.create({
+            data: {
+              userId: id,
+              planTier: "PRO",
+              status: "ACTIVE",
+              amountInr: 50,
+              gatewayRef: "ADMIN_GRANT",
+              currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+            },
+          });
+        }
+        // Re-enable previously paused IG accounts up to Pro cap (5)
+        const allUserAccounts = await tx.instagramAccount.findMany({
+          where: { userId: id },
+          orderBy: { createdAt: "asc" },
+          select: { id: true },
+          take: 5,
+        });
+        if (allUserAccounts.length > 0) {
+          await tx.instagramAccount.updateMany({
+            where: { id: { in: allUserAccounts.map((a) => a.id) } },
+            data: { isActive: true },
+          });
+        }
+      } else if (planTier === "STARTER") {
+        await tx.subscription.updateMany({
+          where: { userId: id, status: "ACTIVE" },
+          data: {
+            status: "CANCELLED",
+            cancelledAt: new Date(),
+            cancelReason: "Admin plan downgrade to STARTER",
+          },
+        });
+
+        // Starter allows 1 active Instagram account: pause any excess accounts beyond the primary oldest 1
+        const userAccounts = await tx.instagramAccount.findMany({
+          where: { userId: id },
+          orderBy: { createdAt: "asc" },
+          select: { id: true },
+        });
+        if (userAccounts.length > 1) {
+          const excessIds = userAccounts.slice(1).map((a) => a.id);
+          await tx.instagramAccount.updateMany({
+            where: { id: { in: excessIds } },
+            data: { isActive: false },
+          });
+        }
+      }
+
       await tx.adminAuditLog.create({
         data: buildAuditData(req, action, "User", id, data),
       });
@@ -352,7 +507,10 @@ export async function updateAdminTicket(req: Request, res: Response): Promise<vo
         },
       });
       await tx.adminAuditLog.create({
-        data: buildAuditData(req, "TICKET_UPDATED", "SupportTicket", id, { status }),
+        data: buildAuditData(req, "TICKET_UPDATED", "SupportTicket", id, {
+          status: ticket.status,
+          hasReply: Boolean(ticket.adminReply),
+        }),
       });
       return ticket;
     });
@@ -419,6 +577,81 @@ export async function removeBlockedDomain(req: Request, res: Response): Promise<
     res.status(200).json({ success: true, data: deleted });
   } catch (error) {
     sendServerError(res, "AdminRemoveDomain", "Failed to remove blocked domain", error);
+  }
+}
+
+export async function createAdminDeletionRequest(req: Request, res: Response): Promise<void> {
+  try {
+    const { targetHandle } = req.body as { targetHandle: string };
+    const requestCode = `DEL-${Date.now().toString(36).toUpperCase()}`;
+
+    const matchedAccount = await prisma.instagramAccount.findFirst({
+      where: { username: { equals: targetHandle, mode: "insensitive" } },
+      select: { userId: true },
+    });
+
+    const created = await prisma.$transaction(async (tx) => {
+      const record = await tx.dataDeletionRequest.create({
+        data: {
+          requestCode,
+          targetHandle,
+          userId: matchedAccount?.userId ?? null,
+          status: "PENDING",
+        },
+      });
+      await tx.adminAuditLog.create({
+        data: buildAuditData(req, "DATA_DELETION_QUEUED", "DataDeletionRequest", record.id, {
+          requestCode,
+          targetHandle,
+        }),
+      });
+      return record;
+    });
+
+    res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    sendServerError(res, "AdminCreateDeletion", "Failed to create data deletion request", error);
+  }
+}
+
+export async function purgeAdminDeletionRequest(req: Request, res: Response): Promise<void> {
+  try {
+    const id = String(req.params.id || "");
+
+    const existing = await prisma.dataDeletionRequest.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ success: false, error: "Data deletion request not found" });
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // Cascade-delete matching InstagramAccount(s) (which cascades AutomationRule & executions)
+      const deletedIg = await tx.instagramAccount.deleteMany({
+        where: { username: { equals: existing.targetHandle, mode: "insensitive" } },
+      });
+
+      const record = await tx.dataDeletionRequest.update({
+        where: { id },
+        data: {
+          status: "PURGED",
+          completedAt: new Date(),
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: buildAuditData(req, "DATA_DELETION_PURGED", "DataDeletionRequest", id, {
+          requestCode: existing.requestCode,
+          targetHandle: existing.targetHandle,
+          deletedAccounts: deletedIg.count,
+        }),
+      });
+
+      return record;
+    });
+
+    res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    sendServerError(res, "AdminPurgeDeletion", "Failed to purge data deletion request", error);
   }
 }
 

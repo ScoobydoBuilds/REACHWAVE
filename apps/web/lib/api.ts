@@ -212,15 +212,55 @@ export interface SimulateAutomationResult {
   evaluatedRules: SimulateEvaluatedRule[];
 }
 
+export interface AccountStatus {
+  userId: string;
+  email: string;
+  planTier: "STARTER" | "PRO";
+  accountLimit: number;
+  isSuspended: boolean;
+  maintenanceMode: boolean;
+  broadcastBanner: string | null;
+  allowNewIgConnections: boolean;
+  subscription: {
+    id: string;
+    planTier: "STARTER" | "PRO";
+    status: string;
+    amountInr: number;
+    gatewayRef: string | null;
+    currentPeriodEnd: string | null;
+  } | null;
+}
+
+export interface UserSupportTicket {
+  id: string;
+  subject: string;
+  message: string;
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  category: "BILLING" | "WEBHOOK" | "BUG" | "ABUSE" | "FEATURE";
+  adminReply: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSupportTicketInput {
+  subject: string;
+  message: string;
+  category?: "BILLING" | "WEBHOOK" | "BUG" | "ABUSE" | "FEATURE";
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+}
+
 export class ApiError extends Error {
   status: number;
   details?: unknown;
+  code?: string;
 
-  constructor(message: string, status: number, details?: unknown) {
+  constructor(message: string, status: number, details?: unknown, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -263,7 +303,8 @@ export function useApiClient() {
           (parsed && typeof parsed.error === "string" && parsed.error) ||
           (parsed && typeof parsed.message === "string" && parsed.message) ||
           `Request failed with status ${response.status}`;
-        throw new ApiError(message, response.status, parsed?.details);
+        const code = parsed && typeof parsed.code === "string" ? parsed.code : undefined;
+        throw new ApiError(message, response.status, parsed?.details, code);
       }
 
       return body as T;
@@ -445,6 +486,46 @@ export function useApiClient() {
     [request],
   );
 
+  const getAccountStatus = useCallback(async (): Promise<AccountStatus> => {
+    const res = await request<{ success: boolean; data: AccountStatus }>("/api/account/status");
+    return res.data;
+  }, [request]);
+
+  const redeemCoupon = useCallback(
+    async (code: string): Promise<{ message: string; planTier: "STARTER" | "PRO"; accountLimit: number }> => {
+      const res = await request<{
+        success: boolean;
+        message: string;
+        data: { planTier: "STARTER" | "PRO"; accountLimit: number };
+      }>("/api/account/redeem-coupon", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      return {
+        message: res.message,
+        planTier: res.data.planTier,
+        accountLimit: res.data.accountLimit,
+      };
+    },
+    [request],
+  );
+
+  const getUserTickets = useCallback(async (): Promise<UserSupportTicket[]> => {
+    const res = await request<{ success: boolean; data: UserSupportTicket[] }>("/api/support");
+    return res.data || [];
+  }, [request]);
+
+  const createSupportTicket = useCallback(
+    async (input: CreateSupportTicketInput): Promise<UserSupportTicket> => {
+      const res = await request<{ success: boolean; data: UserSupportTicket }>("/api/support", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      return res.data;
+    },
+    [request],
+  );
+
   return {
     request,
     getConnectedAccounts,
@@ -462,5 +543,9 @@ export function useApiClient() {
     getActivity,
     getAccountMedia,
     simulateAutomation,
+    getAccountStatus,
+    redeemCoupon,
+    getUserTickets,
+    createSupportTicket,
   };
 }

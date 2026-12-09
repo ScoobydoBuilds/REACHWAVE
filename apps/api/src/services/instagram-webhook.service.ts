@@ -91,11 +91,33 @@ export class InstagramWebhookService {
     const results: ProcessWebhookResult["results"] = [];
     let processedComments = 0;
 
-    const pauseSetting = await prisma.systemSetting.findUnique({
-      where: { key: "pauseOutboundDms" },
-      select: { value: true },
-    });
+    const [pauseSetting, blockedDomainRows] = await Promise.all([
+      prisma.systemSetting.findUnique({
+        where: { key: "pauseOutboundDms" },
+        select: { value: true },
+      }),
+      prisma.blockedDomain.findMany({
+        select: { domain: true },
+      }),
+    ]);
     const isOutboundPaused = pauseSetting?.value === "true";
+    const normalizedBlockedDomains = blockedDomainRows
+      .map((r) => r.domain.trim().toLowerCase().replace(/^\.+|\.+$/g, ""))
+      .filter(Boolean);
+
+    const isCtaUrlBlocked = (ctaUrl?: string | null): boolean => {
+      if (!ctaUrl || !ctaUrl.trim() || normalizedBlockedDomains.length === 0) {
+        return false;
+      }
+      try {
+        const host = new URL(ctaUrl.trim()).hostname.toLowerCase().replace(/\.$/, "");
+        return normalizedBlockedDomains.some(
+          (blocked) => host === blocked || host.endsWith(`.${blocked}`)
+        );
+      } catch {
+        return true;
+      }
+    };
 
     for (const entry of payload.entry) {
       if (!entry.id) {
@@ -202,6 +224,31 @@ export class InstagramWebhookService {
                 status: "SKIPPED",
                 ruleId: evaluationResult.selectedRule.id,
                 skipReason: "OUTBOUND_DMS_PAUSED",
+              });
+              continue;
+            }
+
+            // Retroactive domain blocklist guard for rules created before a domain was blocked
+            if (isCtaUrlBlocked(evaluationResult.selectedRule.action.dmCtaUrl)) {
+              await prisma.automationExecution.updateMany({
+                where: {
+                  commentId: normalizedComment.commentId,
+                  automationRuleId: evaluationResult.selectedRule.id,
+                },
+                data: {
+                  status: "SKIPPED",
+                  skipReason: "BLOCKED_CTA_DOMAIN",
+                },
+              });
+              await prisma.commentReplyLock.deleteMany({
+                where: { commentId: normalizedComment.commentId },
+              });
+              processedComments++;
+              results.push({
+                commentId: normalizedComment.commentId,
+                status: "SKIPPED",
+                ruleId: evaluationResult.selectedRule.id,
+                skipReason: "BLOCKED_CTA_DOMAIN",
               });
               continue;
             }

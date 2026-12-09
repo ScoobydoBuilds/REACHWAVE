@@ -103,6 +103,17 @@ export const addBlockedDomainSchema = z
   })
   .strict();
 
+export const createDataDeletionSchema = z
+  .object({
+    targetHandle: z
+      .string()
+      .trim()
+      .min(1, "Instagram handle or email is required")
+      .max(120, "Handle cannot exceed 120 characters")
+      .transform((val) => val.replace(/^@+/, "").trim()),
+  })
+  .strict();
+
 export const updateAdminSettingSchema = z
   .object({
     key: z.enum(ALLOWED_SYSTEM_SETTING_KEYS),

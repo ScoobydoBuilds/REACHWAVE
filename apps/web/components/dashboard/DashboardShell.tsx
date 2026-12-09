@@ -94,6 +94,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const {
     accounts,
     automations,
+    planTier,
+    accountLimit,
+    maintenanceMode,
+    broadcastBanner,
+    isAccountSuspended,
     isLoading,
     isRefreshing,
     refreshAll,
@@ -671,16 +676,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                         type="button"
                         onClick={() => {
                           setIgMenuOpen(false);
+                          if (accounts.length >= accountLimit) {
+                            router.push("/dashboard/pricing");
+                            return;
+                          }
                           connectInstagram();
                         }}
-                        disabled={isConnectingInstagram}
+                        disabled={isConnectingInstagram || maintenanceMode}
                         className="w-full cursor-pointer rounded-xl bg-black px-3 py-2 text-center text-xs font-bold text-white transition-colors hover:bg-black/85 disabled:opacity-60"
                       >
                         {isConnectingInstagram
                           ? "Redirecting to Meta..."
                           : accounts.length === 0
                             ? "Connect Instagram"
-                            : "Connect Another / Reconnect"}
+                            : accounts.length >= accountLimit
+                              ? planTier === "PRO"
+                                ? `Pro Limit (${accountLimit}/${accountLimit})`
+                                : "Upgrade to Pro (₹50)"
+                              : "Connect Another"}
                       </button>
                     </div>
                   </div>
@@ -690,8 +703,40 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        {/* Admin Broadcast Announcement Banner */}
+        {broadcastBanner && (
+          <div className="border-b-[1.5px] border-black bg-[#ffd731] px-4 py-2.5 text-center text-xs font-extrabold text-black sm:px-6">
+            📢 {broadcastBanner}
+          </div>
+        )}
+
         {/* Page Content Area */}
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {maintenanceMode && (
+            <div className="mb-5 rounded-[24px] border-[1.5px] border-black bg-[#fff8dc] p-5 shadow-[4px_4px_0_#000]">
+              <p className="text-sm font-extrabold text-black">
+                Scheduled Platform Maintenance Active
+              </p>
+              <p className="mt-1 text-xs font-semibold text-black/75">
+                Read-only viewing is available while Reachwave performs scheduled maintenance. Rule edits and new account connections will resume shortly.
+              </p>
+            </div>
+          )}
+
+          {isAccountSuspended ? (
+            <div className="rounded-[26px] border-[1.5px] border-black bg-[#fff0ea] p-7 shadow-[5px_5px_0_#000]">
+              <span className="inline-block rounded-full border border-black bg-[#fb4903] px-3 py-0.5 text-[11px] font-extrabold text-white uppercase">
+                Account Suspended
+              </span>
+              <h2 className="mt-3 text-xl font-black text-black">
+                Your Reachwave workspace has been suspended
+              </h2>
+              <p className="mt-2 max-w-[580px] text-sm font-semibold text-black/75">
+                Automated Instagram DMs and API access are currently paused for this account. If you believe this is an error, please contact Reachwave support.
+              </p>
+            </div>
+          ) : (
+            <>
           {successBanner && (
             <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#10b981]/50 bg-[#ecfdf5] px-4 py-3 text-sm font-medium text-[#065f46]">
               <span className="flex items-center gap-2">
@@ -786,6 +831,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           )}
 
           {children}
+            </>
+          )}
         </main>
       </div>
 

@@ -7,10 +7,13 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { clerkMiddleware } from "@clerk/express";
 import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
+import { rejectWhenMaintenanceMode } from "./middleware/maintenance.middleware.js";
 import webhookRouter from "./routes/webhook.routes.js";
 import automationRouter from "./routes/automation.routes.js";
 import instagramRouter from "./routes/instagram.routes.js";
 import activityRouter from "./routes/activity.routes.js";
+import accountRouter from "./routes/account.routes.js";
+import supportRouter from "./routes/support.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 
 const app = express();
@@ -123,10 +126,24 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
-// Mount authenticated API routes with rate limiting
-app.use("/api/automations", apiLimiter, automationRouter);
-app.use("/api/instagram", apiLimiter, instagramRouter);
+const blockWritesDuringMaintenance = (
+  req: Request,
+  res: Response,
+  next: express.NextFunction
+) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    next();
+    return;
+  }
+  void rejectWhenMaintenanceMode(req, res, next);
+};
+
+// Mount authenticated API routes with rate limiting & maintenance write guard
+app.use("/api/automations", apiLimiter, blockWritesDuringMaintenance, automationRouter);
+app.use("/api/instagram", apiLimiter, blockWritesDuringMaintenance, instagramRouter);
 app.use("/api/activity", apiLimiter, activityRouter);
+app.use("/api/account", apiLimiter, accountRouter);
+app.use("/api/support", apiLimiter, supportRouter);
 app.use("/api/admin", adminLimiter, adminRouter);
 
 app.get("/health", (_req: Request, res: Response) => {

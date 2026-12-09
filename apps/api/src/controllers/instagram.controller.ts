@@ -92,7 +92,7 @@ export class InstagramController {
       });
     } catch (error: any) {
       const status =
-        error?.statusCode === 409 || error?.statusCode === 403
+        error?.statusCode === 409 || error?.statusCode === 403 || error?.statusCode === 503
           ? error.statusCode
           : 400;
       res.status(status).json({

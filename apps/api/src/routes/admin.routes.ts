@@ -5,6 +5,7 @@ import { validateBody } from "../schemas/automation.schema.js";
 import {
   addBlockedDomainSchema,
   createAdminCouponSchema,
+  createDataDeletionSchema,
   toggleAdminRuleSchema,
   updateAdminSettingSchema,
   updateAdminTicketSchema,
@@ -13,6 +14,7 @@ import {
 import {
   addBlockedDomain,
   createAdminCoupon,
+  createAdminDeletionRequest,
   getAdminAutomations,
   getAdminBilling,
   getAdminOverview,
@@ -20,7 +22,9 @@ import {
   getAdminSupport,
   getAdminSystem,
   getAdminUsers,
+  inspectAdminUser,
   pruneOldLocks,
+  purgeAdminDeletionRequest,
   removeBlockedDomain,
   toggleAdminRule,
   updateAdminSetting,
@@ -35,6 +39,7 @@ adminRouter.use(requireUser, requireAdmin);
 
 adminRouter.get("/overview", getAdminOverview);
 adminRouter.get("/users", getAdminUsers);
+adminRouter.get("/users/:id/inspect", inspectAdminUser);
 adminRouter.patch("/users/:id", validateBody(updateAdminUserSchema), updateAdminUser);
 
 adminRouter.get("/billing", getAdminBilling);
@@ -49,6 +54,12 @@ adminRouter.patch("/support/:id", validateBody(updateAdminTicketSchema), updateA
 adminRouter.get("/security", getAdminSecurity);
 adminRouter.post("/security/domains", validateBody(addBlockedDomainSchema), addBlockedDomain);
 adminRouter.delete("/security/domains/:id", removeBlockedDomain);
+adminRouter.post(
+  "/security/deletions",
+  validateBody(createDataDeletionSchema),
+  createAdminDeletionRequest
+);
+adminRouter.post("/security/deletions/:id/purge", purgeAdminDeletionRequest);
 
 adminRouter.get("/system", getAdminSystem);
 adminRouter.put("/system/settings", validateBody(updateAdminSettingSchema), updateAdminSetting);
