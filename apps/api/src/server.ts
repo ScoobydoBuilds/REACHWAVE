@@ -15,6 +15,7 @@ import instagramRouter from "./routes/instagram.routes.js";
 import activityRouter from "./routes/activity.routes.js";
 import accountRouter from "./routes/account.routes.js";
 import supportRouter from "./routes/support.routes.js";
+import paymentRouter from "./routes/payment.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 
 const app = express();
@@ -145,7 +146,10 @@ app.use("/api/instagram", apiLimiter, blockWritesDuringMaintenance, instagramRou
 app.use("/api/activity", apiLimiter, activityRouter);
 app.use("/api/account", apiLimiter, accountRouter);
 app.use("/api/support", apiLimiter, supportRouter);
+app.use("/api/payments", apiLimiter, paymentRouter);
 app.use("/api/admin", adminLimiter, adminRouter);
+// Standard Razorpay endpoint aliases (/api/create-order & /api/verify-payment)
+app.use("/api", apiLimiter, paymentRouter);
 
 app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({

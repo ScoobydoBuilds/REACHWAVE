@@ -250,6 +250,29 @@ export interface CreateSupportTicketInput {
   priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 }
 
+export interface CreateRazorpayOrderResponse {
+  success: boolean;
+  order_id: string;
+  amount: number;
+  currency: string;
+}
+
+export interface VerifyRazorpayPaymentInput {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface VerifyRazorpayPaymentResponse {
+  success: boolean;
+  verified: boolean;
+  planTier: "STARTER" | "PRO";
+  accountLimit: number;
+  order_id: string;
+  payment_id: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   status: number;
   details?: unknown;
@@ -526,6 +549,30 @@ export function useApiClient() {
     [request],
   );
 
+  const createRazorpayOrder = useCallback(
+    async (input: { amount?: number; currency?: "INR"; receipt?: string } = {}) => {
+      return request<CreateRazorpayOrderResponse>("/api/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          amount: input.amount ?? 5000,
+          currency: input.currency ?? "INR",
+          ...(input.receipt ? { receipt: input.receipt } : {}),
+        }),
+      });
+    },
+    [request],
+  );
+
+  const verifyRazorpayPayment = useCallback(
+    async (input: VerifyRazorpayPaymentInput) => {
+      return request<VerifyRazorpayPaymentResponse>("/api/verify-payment", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    },
+    [request],
+  );
+
   return {
     request,
     getConnectedAccounts,
@@ -547,5 +594,7 @@ export function useApiClient() {
     redeemCoupon,
     getUserTickets,
     createSupportTicket,
+    createRazorpayOrder,
+    verifyRazorpayPayment,
   };
 }
