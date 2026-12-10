@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { verifyCashfreeWebhookSignature } from "./lib/cashfree-webhook.js";
 import { encryptToken, decryptToken } from "./lib/crypto.js";
 import { safeErrorDetails } from "./lib/http-error.js";
 import { prisma, resolvePgPoolConfig } from "./lib/prisma.js";
@@ -485,4 +487,59 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
     if (prevAdmins === undefined) delete process.env.ADMIN_CLERK_IDS;
     else process.env.ADMIN_CLERK_IDS = prevAdmins;
   }
+});
+
+test("Cashfree webhook signature verifier validates HMAC-SHA256 in constant time and blocks replays", () => {
+  const secret = "cf_whsec_test_1234567890";
+  const nowMs = 1_700_000_000_000;
+  const ts = String(nowMs);
+  const rawBody = JSON.stringify({ type: "PAYMENT_SUCCESS_WEBHOOK", data: { order_id: "ord_1" } });
+
+  const validSig = crypto
+    .createHmac("sha256", secret)
+    .update(`${ts}${rawBody}`, "utf8")
+    .digest("base64");
+
+  assert.equal(
+    verifyCashfreeWebhookSignature(
+      rawBody,
+      { "x-webhook-signature": validSig, "x-webhook-timestamp": ts },
+      secret,
+      { nowMs }
+    ),
+    true
+  );
+
+  // Tampered payload rejected
+  assert.equal(
+    verifyCashfreeWebhookSignature(
+      rawBody.replace("ord_1", "ord_2"),
+      { "x-webhook-signature": validSig, "x-webhook-timestamp": ts },
+      secret,
+      { nowMs }
+    ),
+    false
+  );
+
+  // Stale timestamp (>5 min) rejected (replay protection)
+  assert.equal(
+    verifyCashfreeWebhookSignature(
+      rawBody,
+      { "x-webhook-signature": validSig, "x-webhook-timestamp": ts },
+      secret,
+      { nowMs: nowMs + 10 * 60 * 1000 }
+    ),
+    false
+  );
+
+  // Missing secret fails closed
+  assert.equal(
+    verifyCashfreeWebhookSignature(
+      rawBody,
+      { "x-webhook-signature": validSig, "x-webhook-timestamp": ts },
+      "",
+      { nowMs }
+    ),
+    false
+  );
 });

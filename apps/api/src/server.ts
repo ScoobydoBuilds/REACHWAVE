@@ -1,11 +1,12 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import express, { type Request, type Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { clerkMiddleware } from "@clerk/express";
+import { sendServerError } from "./lib/http-error.js";
 import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
 import { rejectWhenMaintenanceMode } from "./middleware/maintenance.middleware.js";
 import webhookRouter from "./routes/webhook.routes.js";
@@ -86,16 +87,16 @@ const adminLimiter = rateLimit({
   message: { success: false, error: "Too many admin requests, please slow down" },
 });
 
-// Mount webhook route with express.raw() for cryptographic signature verification
+// Mount webhook route with express.raw() and 256kb cap for cryptographic signature verification
 app.use(
   "/api/webhooks",
   webhookLimiter,
-  express.raw({ type: "application/json" }),
+  express.raw({ type: "application/json", limit: "256kb" }),
   webhookRouter
 );
 
-// Standard JSON parser for other API routes
-app.use(express.json());
+// Standard JSON parser with strict 50kb payload cap for API routes
+app.use(express.json({ limit: "50kb" }));
 
 // Clerk middleware configuration (strictly from environment variables)
 const publishableKey =
@@ -152,6 +153,27 @@ app.get("/health", (_req: Request, res: Response) => {
     message: "Looply API is running",
     timestamp: new Date().toISOString(),
   });
+});
+
+// Global JSON error handler — prevents HTML stack trace or internal path leakage
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  if (err?.type === "entity.too.large" || err?.status === 413) {
+    res.status(413).json({
+      success: false,
+      error: "Request payload too large",
+    });
+    return;
+  }
+
+  if (err instanceof SyntaxError && (err as { status?: number }).status === 400 && "body" in err) {
+    res.status(400).json({
+      success: false,
+      error: "Malformed JSON request body",
+    });
+    return;
+  }
+
+  sendServerError(res, "GlobalErrorHandler", "Internal server error", err, 500);
 });
 
 let server: ReturnType<typeof app.listen> | undefined;
