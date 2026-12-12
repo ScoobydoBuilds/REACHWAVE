@@ -4,18 +4,16 @@ import { prisma } from "../lib/prisma.js";
 import { sendServerError } from "../lib/http-error.js";
 import { getRazorpayClient, verifyRazorpayPaymentSignature } from "../lib/razorpay.js";
 
-export const createOrderSchema = z
-  .object({
-    amount: z
-      .number()
-      .int("Amount must be an integer in paise")
-      .min(100, "Minimum amount is 100 paise (₹1)")
-      .max(10_000_000, "Amount exceeds maximum allowed limit")
-      .default(5000),
-    currency: z.enum(["INR"]).default("INR"),
-    receipt: z.string().trim().min(1).max(40).optional(),
-  })
-  .strict();
+/**
+ * Authoritative server-side price for Creator Pro (₹50 = 5000 paise).
+ * Client-supplied amount/currency values are never trusted.
+ */
+export const CREATOR_PRO_AMOUNT_PAISE = 5000;
+export const CREATOR_PRO_CURRENCY = "INR" as const;
+
+export const createOrderSchema = z.object({
+  receipt: z.string().trim().min(1).max(40).optional(),
+});
 
 export const verifyPaymentSchema = z
   .object({
@@ -25,9 +23,41 @@ export const verifyPaymentSchema = z
   })
   .strict();
 
+export function validateFetchedOrderForUser(
+  order: { amount?: number | string; currency?: string; notes?: unknown } | null | undefined,
+  expectedUserId: string
+): { valid: boolean; reason?: string } {
+  if (!order) {
+    return { valid: false, reason: "Order not found on Razorpay" };
+  }
+  if (Number(order.amount) !== CREATOR_PRO_AMOUNT_PAISE) {
+    return {
+      valid: false,
+      reason: `Order amount mismatch: expected ${CREATOR_PRO_AMOUNT_PAISE} paise`,
+    };
+  }
+  if (order.currency !== CREATOR_PRO_CURRENCY) {
+    return {
+      valid: false,
+      reason: `Order currency mismatch: expected ${CREATOR_PRO_CURRENCY}`,
+    };
+  }
+  const notes =
+    typeof order.notes === "object" && order.notes !== null
+      ? (order.notes as Record<string, unknown>)
+      : null;
+  if (!notes || notes.userId !== expectedUserId) {
+    return {
+      valid: false,
+      reason: "Order ownership mismatch: order was not created for this user",
+    };
+  }
+  return { valid: true };
+}
+
 /**
  * POST /api/create-order (and POST /api/payments/create-order)
- * Creates a Razorpay order via https://api.razorpay.com/v1/orders.
+ * Creates a ₹50 (5000 paise) Creator Pro Razorpay order bound to req.user.id.
  */
 export async function createRazorpayOrder(req: Request, res: Response): Promise<void> {
   try {
@@ -37,18 +67,14 @@ export async function createRazorpayOrder(req: Request, res: Response): Promise<
       return;
     }
 
-    const { amount, currency, receipt } = req.body as {
-      amount: number;
-      currency: "INR";
-      receipt?: string;
-    };
+    const { receipt } = (req.body || {}) as { receipt?: string };
 
     const razorpay = getRazorpayClient();
     const safeReceipt = (receipt || `rw_${Date.now()}`).slice(0, 40);
 
     const order = await razorpay.orders.create({
-      amount,
-      currency,
+      amount: CREATOR_PRO_AMOUNT_PAISE,
+      currency: CREATOR_PRO_CURRENCY,
       receipt: safeReceipt,
       notes: {
         userId: user.id,
@@ -77,7 +103,9 @@ export async function createRazorpayOrder(req: Request, res: Response): Promise<
 
 /**
  * POST /api/verify-payment (and POST /api/payments/verify-payment)
- * Verifies Razorpay HMAC-SHA256 payment signature and upgrades the user to Creator Pro.
+ * Verifies Razorpay HMAC-SHA256 signature, fetches the authoritative order from Razorpay
+ * to confirm amount === 5000, currency === "INR", and notes.userId === req.user.id,
+ * and idempotently upgrades the user to Creator Pro.
  */
 export async function verifyRazorpayPayment(req: Request, res: Response): Promise<void> {
   try {
@@ -93,13 +121,13 @@ export async function verifyRazorpayPayment(req: Request, res: Response): Promis
       razorpay_signature: string;
     };
 
-    const isValid = verifyRazorpayPaymentSignature(
+    const isValidSignature = verifyRazorpayPaymentSignature(
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature
     );
 
-    if (!isValid) {
+    if (!isValidSignature) {
       res.status(400).json({
         success: false,
         verified: false,
@@ -108,21 +136,46 @@ export async function verifyRazorpayPayment(req: Request, res: Response): Promis
       return;
     }
 
+    const razorpay = getRazorpayClient();
+    const fetchedOrder = await razorpay.orders.fetch(razorpay_order_id);
+    const orderCheck = validateFetchedOrderForUser(fetchedOrder, user.id);
+
+    if (!orderCheck.valid) {
+      res.status(400).json({
+        success: false,
+        verified: false,
+        error: orderCheck.reason || "Order verification failed",
+      });
+      return;
+    }
+
+    const existingSub = await prisma.subscription.findUnique({
+      where: { gatewayRef: razorpay_payment_id },
+      select: { id: true, userId: true },
+    });
+
+    if (existingSub && existingSub.userId !== user.id) {
+      res.status(409).json({
+        success: false,
+        verified: false,
+        error: "Conflict: payment reference has already been processed",
+      });
+      return;
+    }
+
     const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { planTier: "PRO" },
-      });
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { planTier: "PRO" },
+        });
 
-      const existingSub = await tx.subscription.findFirst({
-        where: { gatewayRef: razorpay_payment_id },
-      });
-
-      if (!existingSub) {
-        await tx.subscription.create({
-          data: {
+        await tx.subscription.upsert({
+          where: { gatewayRef: razorpay_payment_id },
+          update: {},
+          create: {
             userId: user.id,
             planTier: "PRO",
             status: "ACTIVE",
@@ -131,22 +184,40 @@ export async function verifyRazorpayPayment(req: Request, res: Response): Promis
             currentPeriodEnd: periodEnd,
           },
         });
-      }
 
-      // Re-enable up to 5 connected Instagram accounts on Creator Pro
-      const accounts = await tx.instagramAccount.findMany({
-        where: { userId: user.id },
-        orderBy: { createdAt: "asc" },
-        select: { id: true },
-        take: 5,
-      });
-      if (accounts.length > 0) {
-        await tx.instagramAccount.updateMany({
-          where: { id: { in: accounts.map((a) => a.id) } },
-          data: { isActive: true },
+        // Re-enable up to 5 connected Instagram accounts on Creator Pro
+        const accounts = await tx.instagramAccount.findMany({
+          where: { userId: user.id },
+          orderBy: { createdAt: "asc" },
+          select: { id: true },
+          take: 5,
         });
+        if (accounts.length > 0) {
+          await tx.instagramAccount.updateMany({
+            where: { id: { in: accounts.map((a) => a.id) } },
+            data: { isActive: true },
+          });
+        }
+      });
+    } catch (txErr: any) {
+      // Idempotent handling if two identical verify calls for the same user race on @unique gatewayRef
+      if (txErr?.code === "P2002") {
+        const racedSub = await prisma.subscription.findUnique({
+          where: { gatewayRef: razorpay_payment_id },
+          select: { userId: true },
+        });
+        if (racedSub && racedSub.userId !== user.id) {
+          res.status(409).json({
+            success: false,
+            verified: false,
+            error: "Conflict: payment reference has already been processed",
+          });
+          return;
+        }
+      } else {
+        throw txErr;
       }
-    });
+    }
 
     res.status(200).json({
       success: true,

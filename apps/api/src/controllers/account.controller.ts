@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
@@ -122,7 +123,7 @@ export async function redeemCoupon(req: Request, res: Response): Promise<void> {
           planTier: "PRO",
           status: "ACTIVE",
           amountInr: discountedAmount,
-          gatewayRef: `COUPON:${coupon.code}`,
+          gatewayRef: `COUPON:${coupon.code}:${crypto.randomUUID()}`,
           currentPeriodEnd: periodEnd,
         },
       });

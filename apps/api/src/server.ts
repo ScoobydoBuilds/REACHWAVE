@@ -106,10 +106,42 @@ const publishableKey =
 
 const secretKey = process.env.CLERK_SECRET_KEY;
 
-if (process.env.NODE_ENV !== "test" && (!publishableKey || !secretKey)) {
-  throw new Error(
-    "Missing required Clerk environment variables: CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY"
-  );
+if (process.env.NODE_ENV !== "test") {
+  if (!publishableKey || !secretKey) {
+    throw new Error(
+      "Missing required Clerk environment variables: CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY"
+    );
+  }
+  if (!process.env.DATABASE_URL?.trim()) {
+    throw new Error("Missing required environment variable: DATABASE_URL");
+  }
+  if (
+    !process.env.TOKEN_ENCRYPTION_KEY ||
+    process.env.TOKEN_ENCRYPTION_KEY.trim().length < 32
+  ) {
+    throw new Error(
+      "Missing or weak TOKEN_ENCRYPTION_KEY: must be at least 32 characters"
+    );
+  }
+}
+
+const globalForProcessHandlers = globalThis as unknown as {
+  __reachwaveProcessHandlersRegistered?: boolean;
+};
+
+if (!globalForProcessHandlers.__reachwaveProcessHandlersRegistered) {
+  globalForProcessHandlers.__reachwaveProcessHandlersRegistered = true;
+
+  process.on("unhandledRejection", (reason) => {
+    console.error(
+      "[Process] Unhandled Promise Rejection:",
+      reason instanceof Error ? reason.message : String(reason)
+    );
+  });
+
+  process.on("uncaughtException", (err) => {
+    console.error("[Process] Uncaught Exception:", err.message);
+  });
 }
 
 app.use((req, res, next) => {

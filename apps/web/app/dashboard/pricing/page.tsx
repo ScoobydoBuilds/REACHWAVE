@@ -54,7 +54,7 @@ export default function DashboardPricingPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#55db9c] px-3 py-0.5 text-[11px] font-extrabold text-black uppercase">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Active Plan: {planTier === "PRO" ? "Creator Pro (₹50)" : "Creator Starter ($0)"}
+            Active Plan: {planTier === "PRO" ? "Creator Pro (₹50)" : "Creator Starter (₹0)"}
           </span>
           <p className="mt-2 text-sm font-bold text-black/80">
             Using {accounts.length} of {accountLimit} allowed Instagram{" "}

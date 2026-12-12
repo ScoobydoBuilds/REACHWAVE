@@ -30,3 +30,7 @@ export function getPublicSupportEmail(): string | null {
   const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
   return email ? email : null;
 }
+
+export function getSupportEmail(): string {
+  return getPublicSupportEmail() || "support@reachwave.in";
+}

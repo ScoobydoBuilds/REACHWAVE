@@ -238,7 +238,7 @@ export function ReachwavePricingSection({
                   </p>
                   <div className="mt-1 flex items-baseline gap-2">
                     <span className="font-[var(--font-display)] text-[56px] font-extrabold leading-none text-black">
-                      $0
+                      ₹0
                     </span>
                     <span className="text-sm font-bold text-black/60">/ free to start</span>
                   </div>

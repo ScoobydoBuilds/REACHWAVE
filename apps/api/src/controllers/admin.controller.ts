@@ -277,7 +277,7 @@ export async function updateAdminUser(req: Request, res: Response): Promise<void
               planTier: "PRO",
               status: "ACTIVE",
               amountInr: 50,
-              gatewayRef: "ADMIN_GRANT",
+              gatewayRef: `ADMIN_GRANT:${id}:${Date.now()}`,
               currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
             },
           });

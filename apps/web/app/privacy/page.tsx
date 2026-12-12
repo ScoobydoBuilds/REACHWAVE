@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDocumentLayout";
+import { getSupportEmail } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Reachwave",
@@ -100,6 +101,16 @@ const PRIVACY_SECTIONS: LegalSection[] = [
             <strong className="text-black">Clerk:</strong> To manage Google OAuth sign-in,
             session tokens, and account authentication security.
           </li>
+          <li>
+            <strong className="text-black">Razorpay:</strong> To process Creator Pro plan
+            payments and verify cryptographic payment signatures. Reachwave never receives or
+            stores your raw credit/debit card numbers or UPI PINs.
+          </li>
+          <li>
+            <strong className="text-black">Supabase (PostgreSQL):</strong> To host our relational
+            database with Row Level Security (RLS) and strict TLS certificate verification for
+            workspace records and AES-256-GCM encrypted tokens.
+          </li>
         </ul>
       </>
     ),
@@ -144,14 +155,23 @@ const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: "changes",
     title: "Updates & Contact",
-    content: (
-      <p>
-        We may update this Privacy Policy as Reachwave evolves or as Meta Platform requirements
-        change. Material changes will update the &ldquo;Last updated&rdquo; date at the top of this
-        page. For privacy or data-deletion requests, contact your workspace administrator or open a
-        request through the repository issue tracker.
-      </p>
-    ),
+    content: (() => {
+      const supportEmail = getSupportEmail();
+      return (
+        <p>
+          We may update this Privacy Policy as Reachwave evolves or as Meta Platform requirements
+          change. Material changes will update the &ldquo;Last updated&rdquo; date at the top of
+          this page. For privacy inquiries or data-deletion requests, email us directly at{" "}
+          <a
+            href={`mailto:${supportEmail}`}
+            className="font-bold text-black underline underline-offset-2"
+          >
+            {supportEmail}
+          </a>
+          .
+        </p>
+      );
+    })(),
   },
 ];
 

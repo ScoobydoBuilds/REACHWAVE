@@ -318,7 +318,7 @@ export class InstagramWebhookService {
             }
 
             try {
-              const { dmMessageTemplate, dmCtaLabel, dmCtaUrl } =
+              const { dmMessageTemplate, dmCtaLabel, dmCtaUrl, publicReplyTemplate } =
                 evaluationResult.selectedRule.action;
               const renderedMessage = renderAutomationTemplate(dmMessageTemplate, {
                 username: normalizedComment.commenterUsername,
@@ -350,6 +350,28 @@ export class InstagramWebhookService {
                     messageId: replyResult.messageId,
                   },
                 });
+
+                // Best-effort public comment reply — errors are caught & logged so private DM success is never disrupted
+                if (publicReplyTemplate && publicReplyTemplate.trim()) {
+                  const renderedPublicReply = renderAutomationTemplate(publicReplyTemplate, {
+                    username: normalizedComment.commenterUsername,
+                  }).trim();
+
+                  if (renderedPublicReply) {
+                    try {
+                      await metaOAuthService.sendPublicCommentReply(
+                        normalizedComment.commentId,
+                        plainToken,
+                        renderedPublicReply
+                      );
+                    } catch (pubErr) {
+                      console.error(
+                        `[Instagram Webhook] Best-effort public comment reply failed for comment ${normalizedComment.commentId}:`,
+                        pubErr instanceof Error ? pubErr.message : "Unknown error"
+                      );
+                    }
+                  }
+                }
 
                 processedComments++;
                 results.push({

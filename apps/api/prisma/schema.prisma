@@ -159,7 +159,7 @@ model Subscription {
   planTier         PlanTier           @default(PRO)
   status           SubscriptionStatus @default(ACTIVE)
   amountInr        Int                @default(50)
-  gatewayRef       String?
+  gatewayRef       String?            @unique
   currentPeriodEnd DateTime?
   cancelledAt      DateTime?
   cancelReason     String?

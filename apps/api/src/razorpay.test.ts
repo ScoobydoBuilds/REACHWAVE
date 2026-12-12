@@ -3,9 +3,13 @@ import crypto from "node:crypto";
 import test from "node:test";
 import { verifyRazorpayPaymentSignature } from "./lib/razorpay.js";
 import {
+  CREATOR_PRO_AMOUNT_PAISE,
+  CREATOR_PRO_CURRENCY,
   createOrderSchema,
+  validateFetchedOrderForUser,
   verifyPaymentSchema,
 } from "./controllers/payment.controller.js";
+import { metaOAuthService } from "./services/meta-oauth.service.js";
 
 test("Razorpay HMAC-SHA256 signature verification succeeds for valid signatures and rejects tampering", () => {
   const secret = "test_rzp_secret_key_123456";
@@ -24,16 +28,47 @@ test("Razorpay HMAC-SHA256 signature verification succeeds for valid signatures 
   assert.equal(verifyRazorpayPaymentSignature(orderId, paymentId, validSig, ""), false);
 });
 
-test("Razorpay order and verify Zod schemas enforce minimum 100 paise and required fields", () => {
-  assert.equal(createOrderSchema.safeParse({ amount: 99, currency: "INR" }).success, false);
-  assert.equal(createOrderSchema.safeParse({ amount: 100, currency: "INR" }).success, true);
+test("[CRIT-01] Server ignores client-sent amount and validateFetchedOrderForUser enforces 5000 paise INR and userId match", () => {
+  assert.equal(CREATOR_PRO_AMOUNT_PAISE, 5000);
+  assert.equal(CREATOR_PRO_CURRENCY, "INR");
 
-  const defaultOrder = createOrderSchema.safeParse({});
-  assert.equal(defaultOrder.success, true);
-  if (defaultOrder.success) {
-    assert.equal(defaultOrder.data.amount, 5000);
-    assert.equal(defaultOrder.data.currency, "INR");
+  // Client-sent amount (e.g. ₹1 = 100 paise) is stripped/ignored by createOrderSchema
+  const parsed = createOrderSchema.safeParse({ amount: 100, currency: "USD", receipt: "rcpt_1" });
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal("amount" in parsed.data, false);
+    assert.equal(parsed.data.receipt, "rcpt_1");
   }
+
+  // Authoritative Razorpay order check rejects ₹1 (100 paise), non-INR, or mismatched userId
+  assert.equal(
+    validateFetchedOrderForUser(
+      { amount: 5000, currency: "INR", notes: { userId: "usr_1" } },
+      "usr_1"
+    ).valid,
+    true
+  );
+  assert.equal(
+    validateFetchedOrderForUser(
+      { amount: 100, currency: "INR", notes: { userId: "usr_1" } },
+      "usr_1"
+    ).valid,
+    false
+  );
+  assert.equal(
+    validateFetchedOrderForUser(
+      { amount: 5000, currency: "USD", notes: { userId: "usr_1" } },
+      "usr_1"
+    ).valid,
+    false
+  );
+  assert.equal(
+    validateFetchedOrderForUser(
+      { amount: 5000, currency: "INR", notes: { userId: "usr_victim" } },
+      "usr_attacker"
+    ).valid,
+    false
+  );
 
   assert.equal(
     verifyPaymentSchema.safeParse({
@@ -50,4 +85,40 @@ test("Razorpay order and verify Zod schemas enforce minimum 100 paise and requir
     }).success,
     true
   );
+});
+
+test("[MED-01] metaOAuthService.sendPublicCommentReply posts to graph.facebook.com/{version}/{comment_id}/replies", async () => {
+  const originalFetch = globalThis.fetch;
+  const prevAppId = process.env.META_APP_ID;
+  let capturedUrl = "";
+  let capturedAuth = "";
+  let capturedBody = "";
+
+  try {
+    process.env.META_APP_ID = "test_app_id";
+    globalThis.fetch = (async (input: any, init?: any) => {
+      capturedUrl = typeof input === "string" ? input : input.url;
+      capturedAuth = init?.headers?.Authorization || "";
+      capturedBody = String(init?.body || "");
+      return new Response(JSON.stringify({ id: "179000001_reply" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const reply = await metaOAuthService.sendPublicCommentReply(
+      "17988888",
+      "EAAG_test_token",
+      "Check your DMs @creator!"
+    );
+
+    assert.equal(reply.id, "179000001_reply");
+    assert.ok(capturedUrl.endsWith("/17988888/replies"));
+    assert.equal(capturedAuth, "Bearer EAAG_test_token");
+    assert.deepEqual(JSON.parse(capturedBody), { message: "Check your DMs @creator!" });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (prevAppId === undefined) delete process.env.META_APP_ID;
+    else process.env.META_APP_ID = prevAppId;
+  }
 });

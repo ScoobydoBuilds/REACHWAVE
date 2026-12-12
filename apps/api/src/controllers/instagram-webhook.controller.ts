@@ -91,6 +91,22 @@ export async function handleInstagramWebhook(
     return;
   }
 
+  if (process.env.NODE_ENV !== "test") {
+    // Acknowledge delivery to Meta immediately so slow downstream API calls never cause webhook timeouts
+    res.status(200).json({
+      success: true,
+      received: true,
+    });
+
+    void instagramWebhookService.processWebhookPayload(payload).catch((error) => {
+      console.error(
+        "[Instagram Webhook] Async error processing event:",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    });
+    return;
+  }
+
   try {
     const result = await instagramWebhookService.processWebhookPayload(payload);
 

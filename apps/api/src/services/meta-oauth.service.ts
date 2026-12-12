@@ -718,6 +718,41 @@ export class MetaOAuthService {
 
     return { items, nextCursor };
   }
+
+  /**
+   * 6. Public comment auto-reply helper via graph.facebook.com
+   * Endpoint: POST https://graph.facebook.com/{version}/{comment_id}/replies
+   */
+  public async sendPublicCommentReply(
+    commentId: string,
+    accessToken: string,
+    messageText: string
+  ): Promise<{ id?: string }> {
+    const trimmedText = messageText.trim();
+    if (!commentId || !trimmedText) {
+      throw new Error("commentId and non-empty messageText are required for public comment reply");
+    }
+
+    const version = this.getApiVersion();
+    const url = `https://graph.facebook.com/${version}/${encodeURIComponent(commentId)}/replies`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken.trim()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message: trimmedText }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok || data?.error) {
+      const errMsg =
+        data?.error?.message || `Public comment reply failed with HTTP ${res.status}`;
+      throw new Error(errMsg);
+    }
+
+    return { id: data?.id ? String(data.id) : undefined };
+  }
 }
 
 export const metaOAuthService = new MetaOAuthService();
