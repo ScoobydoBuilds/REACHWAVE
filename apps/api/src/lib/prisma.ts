@@ -46,7 +46,10 @@ export function resolvePgPoolConfig(
   const rawSslMode = parsed.searchParams.get("sslmode")?.toLowerCase() ?? null;
 
   // Preserve plain non-TLS connections only for localhost without sslmode or explicit sslmode=disable
-  if (rawSslMode === "disable" || (isLocalHost && !rawSslMode && !env.DB_SSL_CA && !env.DB_SSL_CA_PATH)) {
+  if (
+    rawSslMode === "disable" ||
+    (isLocalHost && !rawSslMode && !env.DB_SSL_CA && !env.DB_SSL_CA_BASE64 && !env.DB_SSL_CA_PATH)
+  ) {
     return { connectionString: rawConnectionString };
   }
 
@@ -58,11 +61,13 @@ export function resolvePgPoolConfig(
     return fs.readFileSync(resolved, "utf8");
   };
 
-  const customCa = env.DB_SSL_CA?.trim()
-    ? env.DB_SSL_CA.replace(/\\n/g, "\n")
-    : env.DB_SSL_CA_PATH?.trim()
-      ? resolveCaFile(env.DB_SSL_CA_PATH.trim())
-      : undefined;
+  const customCa = env.DB_SSL_CA_BASE64?.trim()
+    ? Buffer.from(env.DB_SSL_CA_BASE64.trim(), "base64").toString("utf8")
+    : env.DB_SSL_CA?.trim()
+      ? env.DB_SSL_CA.trim().replace(/^["']|["']$/g, "").replace(/\\n/g, "\n")
+      : env.DB_SSL_CA_PATH?.trim()
+        ? resolveCaFile(env.DB_SSL_CA_PATH.trim())
+        : undefined;
 
   if (customCa) {
     parsed.searchParams.delete("sslmode");

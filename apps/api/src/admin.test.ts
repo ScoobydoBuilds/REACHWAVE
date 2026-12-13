@@ -222,6 +222,17 @@ test("resolvePgPoolConfig ALWAYS enforces strict TLS (rejectUnauthorized is neve
     fs.unlinkSync(tmpCaFile);
   }
 
+  // 2b. With DB_SSL_CA_BASE64, decodes PEM and enforces rejectUnauthorized: true
+  const b64Cfg = resolvePgPoolConfig(sampleUrl, {
+    NODE_ENV: "production",
+    DB_SSL_CA_BASE64: Buffer.from(mockPem, "utf8").toString("base64"),
+  } as NodeJS.ProcessEnv);
+  assert.equal(b64Cfg.connectionString?.includes("sslmode="), false);
+  assert.deepEqual(b64Cfg.ssl, {
+    ca: mockPem,
+    rejectUnauthorized: true,
+  });
+
   // 3. Plain localhost URL without sslmode stays non-TLS
   const localCfg = resolvePgPoolConfig(
     "postgresql://postgres:postgres@localhost:5432/looply_dev",

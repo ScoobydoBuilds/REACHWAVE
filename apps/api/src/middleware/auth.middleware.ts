@@ -30,24 +30,37 @@ export async function requireUser(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  try {
-    let clerkId: string | null | undefined = null;
+  let clerkId: string | null | undefined = null;
 
+  try {
     if (isTestAuthBypassEnabled() && req.headers["x-test-clerk-id"]) {
       clerkId = req.headers["x-test-clerk-id"] as string;
     } else {
       const auth = getAuth(req);
       clerkId = auth?.userId;
     }
+  } catch (error) {
+    console.error(
+      `[AuthMiddleware] Clerk getAuth failed on ${req.method} ${req.originalUrl}:`,
+      error instanceof Error ? error.message : String(error)
+    );
+    res.status(401).json({
+      success: false,
+      error: "Authentication failed",
+      ...safeErrorDetails(error),
+    });
+    return;
+  }
 
-    if (!clerkId) {
-      res.status(401).json({
-        success: false,
-        error: "Unauthorized: Missing or invalid authentication token",
-      });
-      return;
-    }
+  if (!clerkId) {
+    res.status(401).json({
+      success: false,
+      error: "Unauthorized: Missing or invalid authentication token",
+    });
+    return;
+  }
 
+  try {
     let user = await prisma.user.findUnique({
       where: { clerkId },
     });
@@ -72,7 +85,13 @@ export async function requireUser(
             imageUrl: clerkUser.imageUrl,
           });
         }
-      } catch {
+      } catch (provisionError) {
+        console.error(
+          `[AuthMiddleware] Failed to auto-provision Clerk user ${clerkId}:`,
+          provisionError instanceof Error
+            ? provisionError.message
+            : String(provisionError)
+        );
         // Fall through to 401 if Clerk user lookup fails
       }
     }
@@ -98,9 +117,13 @@ export async function requireUser(
     req.clerkId = clerkId;
     next();
   } catch (error) {
-    res.status(401).json({
+    console.error(
+      `[AuthMiddleware] Database lookup failed on ${req.method} ${req.originalUrl}:`,
+      error instanceof Error ? error.message : String(error)
+    );
+    res.status(503).json({
       success: false,
-      error: "Authentication failed",
+      error: "Service temporarily unavailable: database connection error",
       ...safeErrorDetails(error),
     });
   }
