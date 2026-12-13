@@ -10,18 +10,43 @@ import type {
 
 export class AutomationService {
   /**
-   * Checks dmCtaUrl hostname and parent domains against the admin BlockedDomain list.
+   * Checks dmCtaUrl protocol, private/loopback host safety, and hostname/parent domains
+   * against the admin BlockedDomain list.
    */
   async assertCtaUrlNotBlocked(dmCtaUrl?: string | null): Promise<void> {
     if (!dmCtaUrl || !dmCtaUrl.trim()) {
       return;
     }
 
-    let hostname: string;
+    let parsed: URL;
     try {
-      hostname = new URL(dmCtaUrl.trim()).hostname.toLowerCase().replace(/\.$/, "");
+      parsed = new URL(dmCtaUrl.trim());
     } catch {
       const err = new Error("Invalid CTA destination URL");
+      (err as any).statusCode = 400;
+      throw err;
+    }
+
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      const err = new Error("CTA destination URL must use http:// or https://");
+      (err as any).statusCode = 400;
+      throw err;
+    }
+
+    const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    const disallowedInternalHosts = new Set([
+      "",
+      "localhost",
+      "127.0.0.1",
+      "0.0.0.0",
+      "::1",
+      "[::1]",
+      "169.254.169.254",
+      "metadata.google.internal",
+    ]);
+
+    if (disallowedInternalHosts.has(hostname) || hostname.endsWith(".localhost")) {
+      const err = new Error("CTA destination URL must point to a public internet domain");
       (err as any).statusCode = 400;
       throw err;
     }

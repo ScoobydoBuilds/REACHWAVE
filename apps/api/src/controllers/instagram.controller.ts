@@ -50,6 +50,33 @@ export class InstagramController {
   }
 
   /**
+   * Resolves a validated HTTP(S) frontend redirect URL so bare origins (e.g. https://reach-wave-dev.vercel.app)
+   * land on the Instagram dashboard rather than the marketing root, without allowing unsafe schemes.
+   */
+  private resolveFrontendDashboardRedirect(querySuffix: string): string {
+    const fallback = `http://localhost:3000/dashboard/instagram?${querySuffix}`;
+    const raw = process.env.FRONTEND_URL?.trim();
+    if (!raw) return fallback;
+
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return fallback;
+      }
+      if (!parsed.pathname || parsed.pathname === "/") {
+        parsed.pathname = "/dashboard/instagram";
+      }
+      const extraParams = new URLSearchParams(querySuffix);
+      for (const [k, v] of extraParams.entries()) {
+        parsed.searchParams.set(k, v);
+      }
+      return parsed.toString();
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
    * GET /api/instagram/callback
    * Public callback endpoint invoked by Meta/Instagram upon user authorization.
    */
@@ -58,10 +85,22 @@ export class InstagramController {
       const { code, state, error, error_description } = req.query;
 
       if (error) {
+        const boundedReason =
+          typeof error_description === "string" && error_description.trim()
+            ? error_description.trim().slice(0, 200)
+            : typeof error === "string" && error.trim()
+              ? error.trim().slice(0, 120)
+              : "Instagram OAuth declined";
+
+        if (process.env.NODE_ENV !== "test" && req.headers.accept?.includes("text/html")) {
+          res.redirect(this.resolveFrontendDashboardRedirect("error=oauth_declined"));
+          return;
+        }
+
         res.status(400).json({
           success: false,
           error: "Instagram authorization was declined or encountered an error",
-          details: error_description || error,
+          ...safeErrorDetails(new Error(boundedReason)),
         });
         return;
       }
@@ -78,9 +117,7 @@ export class InstagramController {
 
       // For browser requests (e.g. user completing OAuth in browser), redirect to frontend dashboard
       if (process.env.NODE_ENV !== "test" && req.headers.accept?.includes("text/html")) {
-        const frontendUrl =
-          process.env.FRONTEND_URL || "http://localhost:3000/dashboard?connected=true";
-        res.redirect(frontendUrl);
+        res.redirect(this.resolveFrontendDashboardRedirect("connected=true"));
         return;
       }
 

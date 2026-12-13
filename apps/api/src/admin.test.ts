@@ -19,6 +19,7 @@ import {
   updateAdminUserSchema,
 } from "./schemas/admin.schema.js";
 import { app, getAllowedCorsOrigins } from "./server.js";
+import { automationService } from "./services/automation.service.js";
 import { instagramWebhookService } from "./services/instagram-webhook.service.js";
 
 test("Admin allowlist is strictly fail-closed when ADMIN_CLERK_IDS is unset or empty", () => {
@@ -320,6 +321,7 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
   let adminUserId = "";
   let memberUserId = "";
   let createdCouponId = "";
+  let partialCouponId = "";
 
   try {
     const adminUser = await prisma.user.create({
@@ -345,16 +347,55 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
     });
     assert.equal(deniedRes.status, 403);
 
-    // 2. Member starts on STARTER (accountLimit = 1)
+    // 2. Member starts on STARTER (accountLimit = 1) and API emits strict security & no-store headers
     const initialStatusRes = await fetch(`${baseUrl}/api/account/status`, {
       headers: { "x-test-clerk-id": memberClerkId },
     });
     assert.equal(initialStatusRes.status, 200);
+    assert.match(initialStatusRes.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+    assert.match(initialStatusRes.headers.get("permissions-policy") ?? "", /camera=\(\)/);
+    assert.match(initialStatusRes.headers.get("strict-transport-security") ?? "", /max-age=63072000/);
+    assert.equal(initialStatusRes.headers.get("x-frame-options"), "DENY");
+    assert.equal(initialStatusRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(initialStatusRes.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(initialStatusRes.headers.get("x-permitted-cross-domain-policies"), "none");
+    assert.equal(initialStatusRes.headers.get("cross-origin-resource-policy"), "cross-origin");
+    assert.equal(initialStatusRes.headers.get("cache-control"), "private, no-store, max-age=0");
+    assert.equal(initialStatusRes.headers.get("x-powered-by"), null);
+
     const initialStatus = (await initialStatusRes.json()) as any;
     assert.equal(initialStatus.data.planTier, "STARTER");
     assert.equal(initialStatus.data.accountLimit, 1);
 
-    // 3. Admin creates a 100% coupon -> Member redeems -> upgraded to PRO (accountLimit = 5)
+    // 2b. Partial-discount coupon (<100%) cannot bypass checkout to grant free PRO
+    const partialCode = `PART_${suffix}`.slice(0, 24).toUpperCase();
+    const createPartialRes = await fetch(`${baseUrl}/api/admin/billing/coupons`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": adminClerkId,
+      },
+      body: JSON.stringify({
+        code: partialCode,
+        discountLabel: "25% Off",
+        percentOff: 25,
+        maxUses: 5,
+      }),
+    });
+    assert.equal(createPartialRes.status, 201);
+    partialCouponId = ((await createPartialRes.json()) as any).data.id;
+
+    const partialRedeemRes = await fetch(`${baseUrl}/api/account/redeem-coupon`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": memberClerkId,
+      },
+      body: JSON.stringify({ code: partialCode }),
+    });
+    assert.equal(partialRedeemRes.status, 400);
+
+    // 3. Admin creates a 100% coupon (maxUses: 2) -> Member redeems once -> duplicate redeem by same user returns 409
     const createCouponRes = await fetch(`${baseUrl}/api/admin/billing/coupons`, {
       method: "POST",
       headers: {
@@ -365,7 +406,7 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
         code: couponCode,
         discountLabel: "100% E2E VIP",
         percentOff: 100,
-        maxUses: 1,
+        maxUses: 2,
       }),
     });
     assert.equal(createCouponRes.status, 201);
@@ -381,6 +422,16 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
       body: JSON.stringify({ code: couponCode }),
     });
     assert.equal(redeemRes.status, 200);
+
+    const dupRedeemRes = await fetch(`${baseUrl}/api/account/redeem-coupon`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-clerk-id": memberClerkId,
+      },
+      body: JSON.stringify({ code: couponCode }),
+    });
+    assert.equal(dupRedeemRes.status, 409);
 
     const proStatusRes = await fetch(`${baseUrl}/api/account/status`, {
       headers: { "x-test-clerk-id": memberClerkId },
@@ -486,8 +537,10 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
     assert.equal(suspendedJson.code, "ACCOUNT_SUSPENDED");
   } finally {
     await prisma.systemSetting.deleteMany({ where: { key: "broadcastBanner" } }).catch(() => {});
-    if (createdCouponId) {
-      await prisma.couponCode.deleteMany({ where: { id: createdCouponId } }).catch(() => {});
+    if (createdCouponId || partialCouponId) {
+      await prisma.couponCode
+        .deleteMany({ where: { id: { in: [createdCouponId, partialCouponId].filter(Boolean) } } })
+        .catch(() => {});
     }
     await prisma.adminAuditLog.deleteMany({ where: { adminClerkId } }).catch(() => {});
     await prisma.user
@@ -552,5 +605,24 @@ test("Cashfree webhook signature verifier validates HMAC-SHA256 in constant time
       { nowMs }
     ),
     false
+  );
+});
+
+test("assertCtaUrlNotBlocked rejects dangerous URI schemes and internal/cloud-metadata hosts", async () => {
+  await assert.rejects(
+    () => automationService.assertCtaUrlNotBlocked("javascript:alert(1)"),
+    /must use http:\/\/ or https:\/\//i
+  );
+  await assert.rejects(
+    () => automationService.assertCtaUrlNotBlocked("data:text/html,<script>alert(1)</script>"),
+    /must use http:\/\/ or https:\/\//i
+  );
+  await assert.rejects(
+    () => automationService.assertCtaUrlNotBlocked("http://localhost:3000/secret"),
+    /public internet domain/i
+  );
+  await assert.rejects(
+    () => automationService.assertCtaUrlNotBlocked("http://169.254.169.254/latest/meta-data/"),
+    /public internet domain/i
   );
 });

@@ -98,18 +98,60 @@ export async function redeemCoupon(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const discountedAmount = Math.max(0, Math.round((50 * (100 - coupon.percentOff)) / 100));
+    if (coupon.percentOff < 100) {
+      res.status(400).json({
+        success: false,
+        error: "Only 100% promotional coupons can unlock Creator Pro directly without checkout payment",
+      });
+      return;
+    }
+
     const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     const result = await prisma.$transaction(async (tx) => {
-      const nextUsed = coupon.usedCount + 1;
-      await tx.couponCode.update({
-        where: { id: coupon.id },
+      const alreadyRedeemed = await tx.subscription.findFirst({
+        where: {
+          userId: user.id,
+          gatewayRef: { startsWith: `COUPON:${coupon.code}:` },
+        },
+        select: { id: true },
+      });
+
+      if (alreadyRedeemed) {
+        const dupErr = new Error("You have already redeemed this coupon code");
+        (dupErr as Error & { statusCode?: number }).statusCode = 409;
+        throw dupErr;
+      }
+
+      const claimed = await tx.couponCode.updateMany({
+        where: {
+          id: coupon.id,
+          isActive: true,
+          usedCount: { lt: coupon.maxUses },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
         data: {
-          usedCount: nextUsed,
-          isActive: nextUsed < coupon.maxUses,
+          usedCount: { increment: 1 },
         },
       });
+
+      if (claimed.count === 0) {
+        const limitErr = new Error("This coupon code has reached its usage limit");
+        (limitErr as Error & { statusCode?: number }).statusCode = 400;
+        throw limitErr;
+      }
+
+      const refreshedCoupon = await tx.couponCode.findUnique({
+        where: { id: coupon.id },
+        select: { usedCount: true, maxUses: true },
+      });
+
+      if (refreshedCoupon && refreshedCoupon.usedCount >= refreshedCoupon.maxUses) {
+        await tx.couponCode.update({
+          where: { id: coupon.id },
+          data: { isActive: false },
+        });
+      }
 
       const updatedUser = await tx.user.update({
         where: { id: user.id },
@@ -122,7 +164,7 @@ export async function redeemCoupon(req: Request, res: Response): Promise<void> {
           userId: user.id,
           planTier: "PRO",
           status: "ACTIVE",
-          amountInr: discountedAmount,
+          amountInr: 0,
           gatewayRef: `COUPON:${coupon.code}:${crypto.randomUUID()}`,
           currentPeriodEnd: periodEnd,
         },
@@ -141,6 +183,14 @@ export async function redeemCoupon(req: Request, res: Response): Promise<void> {
       },
     });
   } catch (error) {
+    const statusCode = (error as { statusCode?: number })?.statusCode;
+    if (statusCode === 400 || statusCode === 409) {
+      res.status(statusCode).json({
+        success: false,
+        error: error instanceof Error ? error.message : "Coupon redemption rejected",
+      });
+      return;
+    }
     sendServerError(res, "RedeemCoupon", "Failed to redeem coupon code", error);
   }
 }

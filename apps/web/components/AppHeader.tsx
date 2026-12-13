@@ -15,9 +15,11 @@ export function AppHeader() {
   // Homepage, Reachwave Dashboard, Legal pages, and split-screen Auth pages render custom navigation shells
   if (
     pathname === "/" ||
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/docs") ||
     pathname.startsWith("/privacy") ||
+    pathname.startsWith("/support") ||
     pathname.startsWith("/terms") ||
     pathname.startsWith("/sign-in") ||
     pathname.startsWith("/sign-up") ||

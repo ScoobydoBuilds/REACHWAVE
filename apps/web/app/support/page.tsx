@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDocumentLayout";
-import { getPublicSupportEmail } from "../../lib/site";
+import { getSupportEmail } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "Support & Help — Reachwave",
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function PublicSupportPage() {
-  const supportEmail = getPublicSupportEmail();
+  const supportEmail = getSupportEmail();
 
   const sections: LegalSection[] = [
     {

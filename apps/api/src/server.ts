@@ -24,8 +24,41 @@ const PORT = process.env.PORT || 5000;
 // Trust first reverse proxy hop so req.ip and express-rate-limit cannot be spoofed via raw X-Forwarded-For
 app.set("trust proxy", 1);
 
-// Standard HTTP security headers (X-Frame-Options, X-Content-Type-Options, HSTS, etc.)
-app.use(helmet());
+// Explicit HTTP security headers for JSON API surface
+app.disable("x-powered-by");
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: { policy: "same-origin" },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    frameguard: { action: "deny" },
+    hsts: {
+      maxAge: 63072000,
+      includeSubDomains: true,
+      preload: true,
+    },
+    noSniff: true,
+    permittedCrossDomainPolicies: { permittedPolicies: "none" },
+    referrerPolicy: { policy: "no-referrer" },
+  })
+);
+
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader(
+    "Permissions-Policy",
+    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+  );
+  next();
+});
 
 export function getAllowedCorsOrigins(): Set<string> {
   const raw =
@@ -86,6 +119,17 @@ const adminLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { success: false, error: "Too many admin requests, please slow down" },
+});
+
+const sensitiveActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 600 : 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many payment or coupon attempts, please wait 15 minutes before retrying",
+  },
 });
 
 // Mount webhook route with express.raw() and 256kb cap for cryptographic signature verification
@@ -172,15 +216,24 @@ const blockWritesDuringMaintenance = (
   void rejectWhenMaintenanceMode(req, res, next);
 };
 
+// Prevent shared proxies and browser caches from storing authenticated API responses
+app.use("/api", (_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  next();
+});
+
 // Mount authenticated API routes with rate limiting & maintenance write guard
 app.use("/api/automations", apiLimiter, blockWritesDuringMaintenance, automationRouter);
 app.use("/api/instagram", apiLimiter, blockWritesDuringMaintenance, instagramRouter);
 app.use("/api/activity", apiLimiter, activityRouter);
+app.use("/api/account/redeem-coupon", sensitiveActionLimiter);
 app.use("/api/account", apiLimiter, accountRouter);
 app.use("/api/support", apiLimiter, supportRouter);
-app.use("/api/payments", apiLimiter, paymentRouter);
+app.use("/api/payments", sensitiveActionLimiter, paymentRouter);
 app.use("/api/admin", adminLimiter, adminRouter);
 // Standard Razorpay endpoint aliases (/api/create-order & /api/verify-payment)
+app.use("/api/create-order", sensitiveActionLimiter);
+app.use("/api/verify-payment", sensitiveActionLimiter);
 app.use("/api", apiLimiter, paymentRouter);
 
 app.get("/health", (_req: Request, res: Response) => {

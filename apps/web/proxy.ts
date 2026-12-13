@@ -7,6 +7,13 @@ const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
 const isAuthRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
+  const needsAuthCheck =
+    isAdminRoute(req) || isAuthRoute(req) || isProtectedRoute(req);
+
+  if (!needsAuthCheck) {
+    return NextResponse.next();
+  }
+
   const { userId } = await auth();
 
   // Stealth 404 for anyone not in the strict 2-person ADMIN_CLERK_IDS allowlist
@@ -27,7 +34,7 @@ export default clerkMiddleware(async (auth, req) => {
 
 export const config = {
   matcher: [
-    "/((?!_next|robots\\.txt|sitemap\\.xml|opengraph-image|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!_next|\\.well-known|security\\.txt|robots\\.txt|sitemap\\.xml|opengraph-image|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
   ],
 };
