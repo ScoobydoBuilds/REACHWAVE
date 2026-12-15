@@ -102,6 +102,19 @@ export class AutomationService {
       throw error;
     }
 
+    const [ownerUser, existingRuleCount] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { planTier: true } }),
+      prisma.automationRule.count({ where: { instagramAccountId: input.instagramAccountId } }),
+    ]);
+    const maxRulesPerAccount = ownerUser?.planTier === "PRO" ? 100 : 25;
+    if (existingRuleCount >= maxRulesPerAccount) {
+      const limitErr = new Error(
+        `Rule limit reached: ${ownerUser?.planTier || "STARTER"} plan allows up to ${maxRulesPerAccount} automation rules per Instagram account`
+      );
+      (limitErr as any).statusCode = 403;
+      throw limitErr;
+    }
+
     await this.assertCtaUrlNotBlocked(input.dmCtaUrl);
 
     const created = await prisma.automationRule.create({
@@ -242,6 +255,26 @@ export class AutomationService {
     if (Boolean(nextCtaLabel) !== Boolean(nextCtaUrl)) {
       const error = new Error(
         "Provide both CTA button label and destination URL together"
+      );
+      (error as any).statusCode = 400;
+      throw error;
+    }
+
+    const nextTargetType = input.targetType ?? existing.targetType;
+    const nextTargetPostIds = input.targetPostIds ?? existing.targetPostIds;
+    if (nextTargetType === "SPECIFIC_POSTS" && nextTargetPostIds.length === 0) {
+      const error = new Error(
+        "targetPostIds must contain at least one post ID when targetType is SPECIFIC_POSTS"
+      );
+      (error as any).statusCode = 400;
+      throw error;
+    }
+
+    const nextMatchType = input.matchType ?? existing.matchType;
+    const nextKeywords = input.keywords ?? existing.keywords;
+    if (nextMatchType !== "ANY_COMMENT" && nextKeywords.length === 0) {
+      const error = new Error(
+        "At least one keyword is required unless matchType is ANY_COMMENT"
       );
       (error as any).statusCode = 400;
       throw error;

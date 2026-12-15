@@ -87,7 +87,8 @@ Open **`http://localhost:3000`** in your browser.
 ## 4. Saving & Pushing Your Work
 ```sh
 git status
-git add .
+# Stage only the specific files you changed (avoid `git add .` so local secrets or scratch files are never staged)
+git add apps/web/... apps/api/...
 git commit -m "describe your change"
 git push origin dev
 ```

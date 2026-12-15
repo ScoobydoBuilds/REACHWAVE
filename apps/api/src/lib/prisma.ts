@@ -45,12 +45,14 @@ export function resolvePgPoolConfig(
   const isLocalHost = LOCAL_HOSTS.has(hostname);
   const rawSslMode = parsed.searchParams.get("sslmode")?.toLowerCase() ?? null;
 
+  const poolMax = env.NODE_ENV === "test" ? 2 : 5;
+
   // Preserve plain non-TLS connections only for localhost without sslmode or explicit sslmode=disable
   if (
     rawSslMode === "disable" ||
     (isLocalHost && !rawSslMode && !env.DB_SSL_CA && !env.DB_SSL_CA_BASE64 && !env.DB_SSL_CA_PATH)
   ) {
-    return { connectionString: rawConnectionString };
+    return { connectionString: rawConnectionString, max: poolMax };
   }
 
   const resolveCaFile = (rawPath: string): string => {
@@ -75,6 +77,7 @@ export function resolvePgPoolConfig(
     parsed.searchParams.delete("uselibpqcompat");
     return {
       connectionString: parsed.toString(),
+      max: poolMax,
       ssl: {
         ca: customCa,
         rejectUnauthorized: true,
@@ -87,6 +90,7 @@ export function resolvePgPoolConfig(
 
   return {
     connectionString: parsed.toString(),
+    max: poolMax,
   };
 }
 

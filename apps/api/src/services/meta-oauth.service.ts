@@ -67,7 +67,9 @@ export class PrivateReplyError extends Error {
  * for Instagram-only Professional account connections via graph.facebook.com.
  */
 export class MetaOAuthService {
-  // In-memory registry of consumed nonces to prevent OAuth state replay attacks
+  // Fast in-memory cache of recently consumed nonces (bounded to avoid O(N) DoS;
+  // multi-instance persistence is enforced in PostgreSQL via OAuthStateNonce).
+  private static readonly MAX_IN_MEMORY_NONCES = 2000;
   private consumedNonces: Map<string, number> = new Map();
 
   public getAppId(): string {
@@ -161,7 +163,11 @@ export class MetaOAuthService {
    * Validates state signature and expiry, enforces single-use nonce consumption (replay protection),
    * and returns the verified user ID.
    */
-  public verifyOAuthState(stateString: string): { userId: string } {
+  public verifyOAuthState(stateString: string): {
+    userId: string;
+    nonce: string;
+    expiresAt: number;
+  } {
     if (!stateString || typeof stateString !== "string") {
       throw new Error("Invalid OAuth state: state parameter is missing");
     }
@@ -212,13 +218,22 @@ export class MetaOAuthService {
       throw new Error("OAuth state has already been used (replay detected)");
     }
 
-    // Mark nonce as consumed
+    // Mark nonce as consumed in bounded memory cache (O(1) oldest eviction if still above cap)
     this.consumedNonces.set(payload.nonce, payload.expiresAt);
-    if (this.consumedNonces.size > 500) {
+    if (this.consumedNonces.size > MetaOAuthService.MAX_IN_MEMORY_NONCES) {
       this.pruneExpiredNonces();
+      while (this.consumedNonces.size > MetaOAuthService.MAX_IN_MEMORY_NONCES) {
+        const oldestKey = this.consumedNonces.keys().next().value;
+        if (!oldestKey) break;
+        this.consumedNonces.delete(oldestKey);
+      }
     }
 
-    return { userId: payload.userId };
+    return {
+      userId: payload.userId,
+      nonce: payload.nonce,
+      expiresAt: payload.expiresAt,
+    };
   }
 
   /**
@@ -269,9 +284,15 @@ export class MetaOAuthService {
       code: cleanCode,
     });
 
-    const url = `https://graph.facebook.com/${version}/oauth/access_token?${params.toString()}`;
+    const url = `https://graph.facebook.com/${version}/oauth/access_token`;
 
-    const res = await fetch(url, { method: "GET" });
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    });
     const data = (await res.json()) as any;
 
     if (!res.ok || data.error) {

@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { prisma } from "../lib/prisma.js";
 import { safeErrorDetails } from "../lib/http-error.js";
+import { reconcileUserPlanEntitlement } from "../lib/plan-entitlement.js";
 import type { User } from "../generated/prisma/client.js";
 import { isAdminClerkId } from "./admin.middleware.js";
 import { WebhookService } from "../services/webhook.service.js";
@@ -103,6 +104,8 @@ export async function requireUser(
       });
       return;
     }
+
+    user = await reconcileUserPlanEntitlement(user);
 
     if (user.isSuspended && !isAdminClerkId(clerkId)) {
       res.status(403).json({

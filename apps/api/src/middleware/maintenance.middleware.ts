@@ -49,7 +49,15 @@ export async function rejectWhenMaintenanceMode(
     }
 
     next();
-  } catch {
-    next();
+  } catch (error) {
+    console.error(
+      "[MaintenanceMiddleware] Failed to check maintenanceMode; failing closed:",
+      error instanceof Error ? error.message : String(error)
+    );
+    res.status(503).json({
+      success: false,
+      code: "MAINTENANCE_MODE",
+      error: "Service temporarily unavailable. Please try again shortly.",
+    });
   }
 }

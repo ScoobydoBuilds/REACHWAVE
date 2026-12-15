@@ -585,17 +585,25 @@ export async function createAdminDeletionRequest(req: Request, res: Response): P
     const { targetHandle } = req.body as { targetHandle: string };
     const requestCode = `DEL-${Date.now().toString(36).toUpperCase()}`;
 
-    const matchedAccount = await prisma.instagramAccount.findFirst({
-      where: { username: { equals: targetHandle, mode: "insensitive" } },
-      select: { userId: true },
-    });
+    const [matchedAccount, matchedUserByEmail] = await Promise.all([
+      prisma.instagramAccount.findFirst({
+        where: { username: { equals: targetHandle, mode: "insensitive" } },
+        select: { userId: true },
+      }),
+      prisma.user.findFirst({
+        where: { email: { equals: targetHandle, mode: "insensitive" } },
+        select: { id: true },
+      }),
+    ]);
+
+    const resolvedUserId = matchedAccount?.userId ?? matchedUserByEmail?.id ?? null;
 
     const created = await prisma.$transaction(async (tx) => {
       const record = await tx.dataDeletionRequest.create({
         data: {
           requestCode,
           targetHandle,
-          userId: matchedAccount?.userId ?? null,
+          userId: resolvedUserId,
           status: "PENDING",
         },
       });
@@ -603,6 +611,7 @@ export async function createAdminDeletionRequest(req: Request, res: Response): P
         data: buildAuditData(req, "DATA_DELETION_QUEUED", "DataDeletionRequest", record.id, {
           requestCode,
           targetHandle,
+          resolvedUserId,
         }),
       });
       return record;
@@ -625,10 +634,35 @@ export async function purgeAdminDeletionRequest(req: Request, res: Response): Pr
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      // Cascade-delete matching InstagramAccount(s) (which cascades AutomationRule & executions)
-      const deletedIg = await tx.instagramAccount.deleteMany({
-        where: { username: { equals: existing.targetHandle, mode: "insensitive" } },
+      // Match accounts by saved userId, user email, or Instagram username
+      const accountOrFilters: Array<Record<string, unknown>> = [
+        { username: { equals: existing.targetHandle, mode: "insensitive" } },
+        { user: { email: { equals: existing.targetHandle, mode: "insensitive" } } },
+      ];
+      if (existing.userId) {
+        accountOrFilters.push({ userId: existing.userId });
+      }
+
+      const matchingAccounts = await tx.instagramAccount.findMany({
+        where: { OR: accountOrFilters },
+        select: { id: true },
       });
+      const accountIds = matchingAccounts.map((a) => a.id);
+
+      let deletedLocks = 0;
+      let deletedAccounts = 0;
+
+      if (accountIds.length > 0) {
+        const lockDel = await tx.commentReplyLock.deleteMany({
+          where: { instagramAccountId: { in: accountIds } },
+        });
+        deletedLocks = lockDel.count;
+
+        const igDel = await tx.instagramAccount.deleteMany({
+          where: { id: { in: accountIds } },
+        });
+        deletedAccounts = igDel.count;
+      }
 
       const record = await tx.dataDeletionRequest.update({
         where: { id },
@@ -642,7 +676,8 @@ export async function purgeAdminDeletionRequest(req: Request, res: Response): Pr
         data: buildAuditData(req, "DATA_DELETION_PURGED", "DataDeletionRequest", id, {
           requestCode: existing.requestCode,
           targetHandle: existing.targetHandle,
-          deletedAccounts: deletedIg.count,
+          deletedAccounts,
+          deletedLocks,
         }),
       });
 

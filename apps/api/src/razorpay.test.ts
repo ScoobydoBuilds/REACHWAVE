@@ -40,31 +40,38 @@ test("[CRIT-01] Server ignores client-sent amount and validateFetchedOrderForUse
     assert.equal(parsed.data.receipt, "rcpt_1");
   }
 
-  // Authoritative Razorpay order check rejects ₹1 (100 paise), non-INR, or mismatched userId
+  // Authoritative Razorpay order check enforces paid status, 5000 paise amount & amount_paid, INR, and userId match
   assert.equal(
     validateFetchedOrderForUser(
-      { amount: 5000, currency: "INR", notes: { userId: "usr_1" } },
+      { status: "paid", amount: 5000, amount_paid: 5000, currency: "INR", notes: { userId: "usr_1" } },
       "usr_1"
     ).valid,
     true
   );
   assert.equal(
     validateFetchedOrderForUser(
-      { amount: 100, currency: "INR", notes: { userId: "usr_1" } },
+      { status: "attempted", amount: 5000, amount_paid: 0, currency: "INR", notes: { userId: "usr_1" } },
       "usr_1"
     ).valid,
     false
   );
   assert.equal(
     validateFetchedOrderForUser(
-      { amount: 5000, currency: "USD", notes: { userId: "usr_1" } },
+      { status: "paid", amount: 100, amount_paid: 100, currency: "INR", notes: { userId: "usr_1" } },
       "usr_1"
     ).valid,
     false
   );
   assert.equal(
     validateFetchedOrderForUser(
-      { amount: 5000, currency: "INR", notes: { userId: "usr_victim" } },
+      { status: "paid", amount: 5000, amount_paid: 5000, currency: "USD", notes: { userId: "usr_1" } },
+      "usr_1"
+    ).valid,
+    false
+  );
+  assert.equal(
+    validateFetchedOrderForUser(
+      { status: "paid", amount: 5000, amount_paid: 5000, currency: "INR", notes: { userId: "usr_victim" } },
       "usr_attacker"
     ).valid,
     false

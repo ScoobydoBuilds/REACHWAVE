@@ -261,6 +261,8 @@ describe("Instagram Account Connection (Meta Unified Login)", () => {
       const mockIgUsername = `brand_growth_${testSuffix}`;
       const subscribedAppsCalls: Array<{ url: string; method?: string; body?: string }> = [];
       let tokenExchangeUrl = "";
+      let tokenExchangeMethod = "";
+      let tokenExchangeBody = "";
       let queriedFacebookPages = false;
 
       globalThis.fetch = async (input: any, init?: any): Promise<Response> => {
@@ -269,6 +271,8 @@ describe("Instagram Account Connection (Meta Unified Login)", () => {
         // 1. Mock graph.facebook.com/{version}/oauth/access_token
         if (urlStr.includes("graph.facebook.com/v27.0/oauth/access_token")) {
           tokenExchangeUrl = urlStr;
+          tokenExchangeMethod = String(init?.method || "GET").toUpperCase();
+          tokenExchangeBody = String(init?.body || "");
           return new Response(
             JSON.stringify({
               access_token: mockSuat,
@@ -332,12 +336,15 @@ describe("Instagram Account Connection (Meta Unified Login)", () => {
       assert.equal(body.data[0].tokenExpiresAt, null);
       assert.equal(queriedFacebookPages, false);
 
-      // Verify token exchange parameters (code cleaned of '#_', redirect_uri included)
+      // Verify token exchange uses POST form body (never exposes client_secret in URL query string)
       const parsedTokenUrl = new URL(tokenExchangeUrl);
-      assert.equal(parsedTokenUrl.searchParams.get("client_id"), "1168021242449329");
-      assert.equal(parsedTokenUrl.searchParams.get("code"), "mock_valid_auth_code");
+      assert.equal(tokenExchangeMethod, "POST");
+      assert.equal(parsedTokenUrl.search, "");
+      const tokenBodyParams = new URLSearchParams(tokenExchangeBody);
+      assert.equal(tokenBodyParams.get("client_id"), "1168021242449329");
+      assert.equal(tokenBodyParams.get("code"), "mock_valid_auth_code");
       assert.equal(
-        parsedTokenUrl.searchParams.get("redirect_uri"),
+        tokenBodyParams.get("redirect_uri"),
         "https://roamer-doily-blast.ngrok-free.dev/api/instagram/callback"
       );
 

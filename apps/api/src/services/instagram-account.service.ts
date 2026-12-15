@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { encryptToken, decryptToken } from "../lib/crypto.js";
+import { reconcileUserPlanEntitlement } from "../lib/plan-entitlement.js";
 import { metaOAuthService } from "./meta-oauth.service.js";
 
 export class InstagramAccountService {
@@ -13,17 +14,39 @@ export class InstagramAccountService {
    * 6. Upserts InstagramAccount records in PostgreSQL.
    */
   async handleOAuthCallback(code: string, state: string) {
-    // 1. Verify tamper-proof state and extract authenticated userId
-    const { userId } = metaOAuthService.verifyOAuthState(state);
+    // 1. Verify tamper-proof state and extract authenticated userId + single-use nonce
+    const { userId, nonce, expiresAt } = metaOAuthService.verifyOAuthState(state);
+
+    // 1b. Enforce single-use nonce persistently across replicas and restarts
+    try {
+      await prisma.oAuthStateNonce.create({
+        data: {
+          nonce,
+          expiresAt: new Date(expiresAt),
+        },
+      });
+    } catch (nonceErr: any) {
+      if (nonceErr?.code === "P2002") {
+        throw new Error("OAuth state has already been used (replay detected)");
+      }
+      throw nonceErr;
+    }
+
+    // Best-effort cleanup of expired nonces without blocking the OAuth flow
+    void prisma.oAuthStateNonce
+      .deleteMany({ where: { expiresAt: { lt: new Date() } } })
+      .catch(() => {});
 
     // 2. Verify target user exists
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: userId },
     });
 
     if (!user) {
       throw new Error("Target user account not found in database");
     }
+
+    user = await reconcileUserPlanEntitlement(user);
 
     if (user.isSuspended) {
       const suspendedErr = new Error("Forbidden: Your account has been suspended");

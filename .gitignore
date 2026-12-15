@@ -5,12 +5,18 @@ node_modules
 .pnp
 .pnp.js
 
-# Local env files
+# Local env files & secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+*.env
+!.env.example
+!apps/*/.env.example
+*.pem
+*.crt
+*.key
+
+# Security audit scratch directory
+.cnp/
 
 # Testing
 coverage
@@ -38,4 +44,3 @@ supabase-*.sql
 
 # Misc
 .DS_Store
-*.pem

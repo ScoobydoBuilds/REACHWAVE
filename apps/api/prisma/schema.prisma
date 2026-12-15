@@ -261,3 +261,12 @@ model SystemSetting {
   updatedByClerkId String?
   updatedAt        DateTime @updatedAt
 }
+
+// Persistent single-use OAuth state nonces for multi-instance replay protection
+model OAuthStateNonce {
+  nonce     String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}

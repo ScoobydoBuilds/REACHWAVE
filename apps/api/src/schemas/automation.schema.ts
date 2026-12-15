@@ -41,16 +41,37 @@ export const createAutomationSchema = z
       .enum(["ALL_POSTS", "SPECIFIC_POSTS"])
       .default("ALL_POSTS"),
     targetPostIds: z
-      .array(z.string().trim().min(1, "Post ID cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Post ID cannot be empty")
+          .max(120, "Post ID cannot exceed 120 characters")
+      )
+      .max(100, "Cannot target more than 100 posts per rule")
       .default([]),
     matchType: z
       .enum(["EXACT", "CONTAINS_WORD", "CONTAINS_SUBSTRING", "ANY_COMMENT"])
       .default("CONTAINS_WORD"),
     keywords: z
-      .array(z.string().trim().min(1, "Keyword cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Keyword cannot be empty")
+          .max(64, "Keyword cannot exceed 64 characters")
+      )
+      .max(50, "Cannot configure more than 50 keywords per rule")
       .default([]),
     excludeKeywords: z
-      .array(z.string().trim().min(1, "Exclude keyword cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Exclude keyword cannot be empty")
+          .max(64, "Exclude keyword cannot exceed 64 characters")
+      )
+      .max(50, "Cannot configure more than 50 exclude keywords per rule")
       .default([]),
     caseSensitive: z.boolean().default(false),
     priority: z
@@ -127,16 +148,37 @@ export const updateAutomationSchema = z
       .optional(),
     targetType: z.enum(["ALL_POSTS", "SPECIFIC_POSTS"]).optional(),
     targetPostIds: z
-      .array(z.string().trim().min(1, "Post ID cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Post ID cannot be empty")
+          .max(120, "Post ID cannot exceed 120 characters")
+      )
+      .max(100, "Cannot target more than 100 posts per rule")
       .optional(),
     matchType: z
       .enum(["EXACT", "CONTAINS_WORD", "CONTAINS_SUBSTRING", "ANY_COMMENT"])
       .optional(),
     keywords: z
-      .array(z.string().trim().min(1, "Keyword cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Keyword cannot be empty")
+          .max(64, "Keyword cannot exceed 64 characters")
+      )
+      .max(50, "Cannot configure more than 50 keywords per rule")
       .optional(),
     excludeKeywords: z
-      .array(z.string().trim().min(1, "Exclude keyword cannot be empty"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Exclude keyword cannot be empty")
+          .max(64, "Exclude keyword cannot exceed 64 characters")
+      )
+      .max(50, "Cannot configure more than 50 exclude keywords per rule")
       .optional(),
     caseSensitive: z.boolean().optional(),
     priority: z
@@ -168,6 +210,7 @@ export const updateAutomationSchema = z
       .optional(),
     isActive: z.boolean().optional(),
   })
+  .strict()
   .refine(
     (data) => {
       if (data.targetType === "SPECIFIC_POSTS" && data.targetPostIds && data.targetPostIds.length === 0) {

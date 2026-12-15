@@ -24,16 +24,37 @@ export const verifyPaymentSchema = z
   .strict();
 
 export function validateFetchedOrderForUser(
-  order: { amount?: number | string; currency?: string; notes?: unknown } | null | undefined,
+  order:
+    | {
+        amount?: number | string;
+        amount_paid?: number | string;
+        status?: string;
+        currency?: string;
+        notes?: unknown;
+      }
+    | null
+    | undefined,
   expectedUserId: string
 ): { valid: boolean; reason?: string } {
   if (!order) {
     return { valid: false, reason: "Order not found on Razorpay" };
   }
+  if (order.status !== "paid") {
+    return {
+      valid: false,
+      reason: `Order is not settled on Razorpay (status: ${order.status || "unknown"})`,
+    };
+  }
   if (Number(order.amount) !== CREATOR_PRO_AMOUNT_PAISE) {
     return {
       valid: false,
       reason: `Order amount mismatch: expected ${CREATOR_PRO_AMOUNT_PAISE} paise`,
+    };
+  }
+  if (Number(order.amount_paid) < CREATOR_PRO_AMOUNT_PAISE) {
+    return {
+      valid: false,
+      reason: `Order amount_paid insufficient: expected at least ${CREATOR_PRO_AMOUNT_PAISE} paise`,
     };
   }
   if (order.currency !== CREATOR_PRO_CURRENCY) {
@@ -170,6 +191,16 @@ export async function verifyRazorpayPayment(req: Request, res: Response): Promis
         await tx.user.update({
           where: { id: user.id },
           data: { planTier: "PRO" },
+        });
+
+        // Retire any prior ACTIVE subscriptions so renewals never double-count MRR
+        await tx.subscription.updateMany({
+          where: {
+            userId: user.id,
+            status: "ACTIVE",
+            gatewayRef: { not: razorpay_payment_id },
+          },
+          data: { status: "EXPIRED" },
         });
 
         await tx.subscription.upsert({

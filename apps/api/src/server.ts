@@ -132,6 +132,17 @@ const sensitiveActionLimiter = rateLimit({
   },
 });
 
+const supportTicketLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 600 : 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many support tickets submitted, please try again later",
+  },
+});
+
 // Mount webhook route with express.raw() and 256kb cap for cryptographic signature verification
 app.use(
   "/api/webhooks",
@@ -228,6 +239,7 @@ app.use("/api/instagram", apiLimiter, blockWritesDuringMaintenance, instagramRou
 app.use("/api/activity", apiLimiter, activityRouter);
 app.use("/api/account/redeem-coupon", sensitiveActionLimiter);
 app.use("/api/account", apiLimiter, accountRouter);
+app.post("/api/support", supportTicketLimiter);
 app.use("/api/support", apiLimiter, supportRouter);
 app.use("/api/payments", sensitiveActionLimiter, paymentRouter);
 app.use("/api/admin", adminLimiter, adminRouter);

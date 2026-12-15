@@ -11,12 +11,13 @@ function getConfiguredOrigin(rawUrl) {
   }
 }
 
-const apiOrigin = getConfiguredOrigin(process.env.NEXT_PUBLIC_API_URL);
+const apiOrigin =
+  getConfiguredOrigin(process.env.NEXT_PUBLIC_API_URL) ||
+  (!isDev ? "https://reachwave-dev.onrender.com" : null);
 
 const connectSrcList = [
   "'self'",
   ...(apiOrigin ? [apiOrigin] : []),
-  "https://*.onrender.com",
   "https://*.clerk.accounts.dev",
   "https://*.clerk.com",
   "https://clerk-telemetry.com",
@@ -94,6 +95,20 @@ const nextConfig = {
       {
         source: "/opengraph-image",
         headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+      },
+      {
+        source: "/admin",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
+      },
+      {
+        source: "/dashboard",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
       },
       {
         source: "/(admin|dashboard)/:path*",

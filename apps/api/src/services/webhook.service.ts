@@ -51,14 +51,34 @@ export class WebhookService {
       imageUrl: input.imageUrl ?? null,
     };
 
-    return await prisma.user.upsert({
-      where: { clerkId: input.clerkId },
-      update: profileFields,
-      create: {
-        clerkId: input.clerkId,
-        ...profileFields,
-      },
-    });
+    try {
+      return await prisma.user.upsert({
+        where: { clerkId: input.clerkId },
+        update: profileFields,
+        create: {
+          clerkId: input.clerkId,
+          ...profileFields,
+        },
+      });
+    } catch (err: any) {
+      // Handle user recreating their Clerk account with the same verified email before user.deleted arrived
+      if (err?.code === "P2002") {
+        const existingByEmail = await prisma.user.findUnique({
+          where: { email: input.email },
+          select: { id: true },
+        });
+        if (existingByEmail) {
+          return await prisma.user.update({
+            where: { id: existingByEmail.id },
+            data: {
+              clerkId: input.clerkId,
+              ...profileFields,
+            },
+          });
+        }
+      }
+      throw err;
+    }
   }
 
   static async handleUserCreated(data: ClerkUserWebhookData) {

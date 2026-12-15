@@ -159,6 +159,11 @@ export async function redeemCoupon(req: Request, res: Response): Promise<void> {
         select: { id: true, planTier: true },
       });
 
+      await tx.subscription.updateMany({
+        where: { userId: user.id, status: "ACTIVE" },
+        data: { status: "EXPIRED" },
+      });
+
       const subscription = await tx.subscription.create({
         data: {
           userId: user.id,
