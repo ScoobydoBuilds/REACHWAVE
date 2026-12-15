@@ -1,25 +1,37 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { isAllowedAdmin } from "./lib/admin-auth";
+import { getAdminSecretPath, isAllowedAdmin } from "./lib/admin-auth";
 
 const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
-const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
+const isHiddenAdminRoute = createRouteMatcher(["/admin(.*)", "/ops-console(.*)"]);
 const isAuthRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
-  const needsAuthCheck =
-    isAdminRoute(req) || isAuthRoute(req) || isProtectedRoute(req);
+  const pathname = req.nextUrl.pathname;
 
+  // Always return stealth 404 for direct /admin or internal /ops-console requests
+  if (isHiddenAdminRoute(req)) {
+    return NextResponse.rewrite(new URL("/not-found", req.url));
+  }
+
+  // Secret admin route configured via ADMIN_SECRET_PATH
+  const secretPath = `/${getAdminSecretPath()}`;
+  const isSecretAdminRoute = pathname === secretPath || pathname.startsWith(`${secretPath}/`);
+
+  if (isSecretAdminRoute) {
+    const { userId } = await auth();
+    if (!isAllowedAdmin(userId)) {
+      return NextResponse.rewrite(new URL("/not-found", req.url));
+    }
+    return NextResponse.rewrite(new URL("/ops-console", req.url));
+  }
+
+  const needsAuthCheck = isAuthRoute(req) || isProtectedRoute(req);
   if (!needsAuthCheck) {
     return NextResponse.next();
   }
 
   const { userId } = await auth();
-
-  // Stealth 404 for anyone not in the strict 2-person ADMIN_CLERK_IDS allowlist
-  if (isAdminRoute(req) && !isAllowedAdmin(userId)) {
-    return NextResponse.rewrite(new URL("/not-found", req.url));
-  }
 
   if (isAuthRoute(req) && userId) {
     return NextResponse.redirect(new URL("/dashboard", req.url));

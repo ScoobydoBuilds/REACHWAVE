@@ -16,6 +16,7 @@ export function AppHeader() {
   if (
     pathname === "/" ||
     pathname.startsWith("/admin") ||
+    pathname.startsWith("/ops-console") ||
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/docs") ||
     pathname.startsWith("/privacy") ||

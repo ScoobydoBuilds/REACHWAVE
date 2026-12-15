@@ -5,3 +5,14 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
+overrides:
+  cross-spawn: ">=7.1.1"
+  flatted: ">=3.4.2"
+  picomatch: ">=2.3.2"
+  nanoid: ">=3.3.18"
+  source-map-js: ">=1.2.2"
+  sharp: ">=0.35.5"
+  zod: ">=4.6.7"
+  effect: ">=3.22.1"
+  "@humanfs/node": ">=0.16.8"
+  minimatch: ">=11.0.10"
