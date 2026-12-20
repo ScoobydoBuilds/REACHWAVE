@@ -613,7 +613,7 @@ test("Cashfree webhook signature verifier validates HMAC-SHA256 in constant time
   );
 });
 
-test("assertCtaUrlNotBlocked rejects dangerous URI schemes and internal/cloud-metadata hosts", async () => {
+test("assertCtaUrlNotBlocked rejects dangerous URI schemes and internal/cloud-metadata/private IP ranges while allowing public URLs", async () => {
   await assert.rejects(
     () => automationService.assertCtaUrlNotBlocked("javascript:alert(1)"),
     /must use http:\/\/ or https:\/\//i
@@ -622,12 +622,33 @@ test("assertCtaUrlNotBlocked rejects dangerous URI schemes and internal/cloud-me
     () => automationService.assertCtaUrlNotBlocked("data:text/html,<script>alert(1)</script>"),
     /must use http:\/\/ or https:\/\//i
   );
-  await assert.rejects(
-    () => automationService.assertCtaUrlNotBlocked("http://localhost:3000/secret"),
-    /public internet domain/i
-  );
-  await assert.rejects(
-    () => automationService.assertCtaUrlNotBlocked("http://169.254.169.254/latest/meta-data/"),
-    /public internet domain/i
-  );
+
+  const blockedHosts = [
+    "http://localhost:3000/secret",
+    "http://127.0.0.1/admin",
+    "http://0.0.0.1/",
+    "http://10.0.0.5/internal",
+    "http://100.64.0.1/cgnat",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://172.16.0.10/private",
+    "http://192.168.1.1/router",
+    "http://[::1]/loopback",
+    "http://[fc00::1]/ula",
+    "http://[fd12:3456::1]/ula",
+    "http://[fe80::1]/link-local",
+    "http://[::ffff:127.0.0.1]/mapped-loopback",
+    "http://[::ffff:10.0.0.1]/mapped-private",
+  ];
+
+  for (const url of blockedHosts) {
+    await assert.rejects(
+      () => automationService.assertCtaUrlNotBlocked(url),
+      /public internet domain/i,
+      `Expected SSRF guard to block ${url}`
+    );
+  }
+
+  // Public URLs continue to pass
+  await automationService.assertCtaUrlNotBlocked("https://reachwave.in/pricing");
+  await automationService.assertCtaUrlNotBlocked("http://example.com/offer");
 });

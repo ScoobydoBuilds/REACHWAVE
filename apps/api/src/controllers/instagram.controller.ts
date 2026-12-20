@@ -297,7 +297,7 @@ export class InstagramController {
         res.status(502).json({
           success: false,
           error: "Failed to subscribe account to Instagram webhooks",
-          details: result.error,
+          ...safeErrorDetails(new Error(result.error || "Webhook subscription failed")),
         });
         return;
       }

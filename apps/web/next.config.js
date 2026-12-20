@@ -78,7 +78,8 @@ const nextConfig = {
           { key: "Content-Security-Policy", value: cspDirectives },
           {
             key: "Strict-Transport-Security",
-            value: "max-age=63072000; includeSubDomains; preload",
+            // Re-add "; includeSubDomains; preload" only after every subdomain is permanently on HTTPS
+            value: "max-age=31536000",
           },
           { key: "Permissions-Policy", value: permissionsPolicy },
           { key: "X-Frame-Options", value: "DENY" },

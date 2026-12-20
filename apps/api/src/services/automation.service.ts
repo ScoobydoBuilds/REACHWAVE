@@ -1,3 +1,4 @@
+import net from "node:net";
 import { prisma } from "../lib/prisma.js";
 import { mapPrismaRuleToEngineRule } from "../engine/rule-mapper.js";
 import { processCommentAutomation } from "../engine/engine.js";
@@ -7,6 +8,77 @@ import type {
   SimulateAutomationInput,
   UpdateAutomationInput,
 } from "../schemas/automation.schema.js";
+
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const octets = ip.split(".").map((part) => Number.parseInt(part, 10));
+  if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = octets as [number, number, number, number];
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // RFC1918 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 127) return true; // Loopback 127.0.0.0/8
+  if (a === 169 && b === 254) return true; // Link-local 169.254.0.0/16
+  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // RFC1918 192.168.0.0/16
+  return false;
+}
+
+function isPrivateOrReservedIpv6(rawIp: string): boolean {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, "");
+  if (ip === "::" || ip === "::1") return true;
+
+  // IPv4-mapped IPv6 dotted form: ::ffff:127.0.0.1
+  if (ip.startsWith("::ffff:") && ip.includes(".")) {
+    return isPrivateOrReservedIpv4(ip.slice("::ffff:".length));
+  }
+
+  // IPv4-mapped IPv6 hex form (normalized by URL parser): ::ffff:7f00:1
+  const mappedHexMatch = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
+  if (mappedHexMatch) {
+    const hi = Number.parseInt(mappedHexMatch[1]!, 16);
+    const lo = Number.parseInt(mappedHexMatch[2]!, 16);
+    const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    return isPrivateOrReservedIpv4(ipv4);
+  }
+
+  // Expand first hextet for ULA (fc00::/7) and link-local (fe80::/10)
+  const firstSegment = ip.split(":")[0];
+  if (firstSegment) {
+    const firstHextet = Number.parseInt(firstSegment, 16);
+    if (!Number.isNaN(firstHextet)) {
+      if ((firstHextet & 0xfe00) === 0xfc00) return true; // fc00::/7 (fc00..fdff)
+      if ((firstHextet & 0xffc0) === 0xfe80) return true; // fe80::/10 (fe80..febf)
+    }
+  }
+
+  return false;
+}
+
+export function isDisallowedInternalHost(rawHostname: string): boolean {
+  const hostname = rawHostname.trim().toLowerCase().replace(/\.$/, "");
+  const unbracketed = hostname.replace(/^\[|\]$/g, "");
+
+  if (
+    !unbracketed ||
+    unbracketed === "localhost" ||
+    unbracketed.endsWith(".localhost") ||
+    unbracketed === "metadata.google.internal"
+  ) {
+    return true;
+  }
+
+  const ipVersion = net.isIP(unbracketed);
+  if (ipVersion === 4) {
+    return isPrivateOrReservedIpv4(unbracketed);
+  }
+  if (ipVersion === 6) {
+    return isPrivateOrReservedIpv6(unbracketed);
+  }
+
+  return false;
+}
 
 export class AutomationService {
   /**
@@ -34,18 +106,7 @@ export class AutomationService {
     }
 
     const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
-    const disallowedInternalHosts = new Set([
-      "",
-      "localhost",
-      "127.0.0.1",
-      "0.0.0.0",
-      "::1",
-      "[::1]",
-      "169.254.169.254",
-      "metadata.google.internal",
-    ]);
-
-    if (disallowedInternalHosts.has(hostname) || hostname.endsWith(".localhost")) {
+    if (isDisallowedInternalHost(hostname)) {
       const err = new Error("CTA destination URL must point to a public internet domain");
       (err as any).statusCode = 400;
       throw err;

@@ -270,3 +270,13 @@ model OAuthStateNonce {
 
   @@index([expiresAt])
 }
+
+// Persistent idempotency log for Razorpay webhook events (x-razorpay-event-id)
+model RazorpayWebhookEvent {
+  eventId     String   @id
+  eventType   String
+  gatewayRef  String?
+  processedAt DateTime @default(now())
+
+  @@index([gatewayRef])
+}

@@ -4,6 +4,7 @@ import {
   handleInstagramVerification,
   handleInstagramWebhook,
 } from "../controllers/instagram-webhook.controller.js";
+import { handleRazorpayWebhook } from "../controllers/payment.controller.js";
 
 const router = Router();
 
@@ -15,5 +16,8 @@ router.get("/instagram", handleInstagramVerification);
 
 // 3. Meta Instagram webhook event receiver (POST /api/webhooks/instagram)
 router.post("/instagram", handleInstagramWebhook);
+
+// 4. Razorpay async payment webhook receiver (POST /api/webhooks/razorpay)
+router.post("/razorpay", handleRazorpayWebhook);
 
 export default router;
