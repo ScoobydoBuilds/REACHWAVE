@@ -2,9 +2,10 @@
   "name": "looply",
   "private": true,
   "scripts": {
-    "build": "turbo run build",
+    "build": "pnpm -r build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
+    "test": "pnpm --filter api test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"
   },

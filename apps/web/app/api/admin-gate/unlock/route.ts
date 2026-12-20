@@ -39,8 +39,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rateKey = `${userId}:${ip}`;
+  // Key rate limiting directly on verified Clerk userId so rotating X-Forwarded-For cannot bypass the cap
+  const rateKey = userId;
 
   if (isRateLimited(rateKey)) {
     return NextResponse.json(

@@ -4,7 +4,7 @@
 - **Public internet (browser & crawlers)**: `apps/web` marketing/legal pages (`/`, `/docs`, `/privacy`, `/terms`, `/support`, `/.well-known/security.txt`) on Vercel, plus `apps/api` `GET /health` and `GET /api/instagram/callback` on Render.
 - **Third-party webhook senders (public internet)**: Clerk/Svix (`POST /api/webhooks`, `POST /api/webhooks/clerk`) and Meta Graph Webhooks (`GET/POST /api/webhooks/instagram`) on Render.
 - **Signed-in customers**: `apps/web` `/dashboard/*` and `apps/api` `/api/{instagram,automations,activity,account,support,payments}/*` authenticated via Clerk session JWT (`Authorization: Bearer <token>`).
-- **Platform operators (2 allowlisted admins)**: `apps/web` `/admin` and `apps/api` `/api/admin/*` gated by Clerk session JWT matching `ADMIN_CLERK_IDS` with MFA enforced in Clerk Dashboard for both admin accounts.
+- **Platform operators (2 allowlisted admins)**: `apps/web` secret route `/<ADMIN_SECRET_PATH>` (direct `/admin` and `/ops-console` return stealth `404`) and `apps/api` `/api/admin/*` gated by Clerk session JWT matching `ADMIN_CLERK_IDS` (with Clerk MFA enforced) plus the `"ajay"` / `"yash"` dual-password `rw_admin_gate` `HttpOnly` cookie gate (`POST /api/admin-gate/unlock`).
 - **Secondary workspace (`apps/docs`)**: Unused Turborepo template workspace; not deployed publicly.
 
 ## Assets
@@ -36,7 +36,7 @@
 - Every non-admin query or mutation on `InstagramAccount`, `AutomationRule`, `AutomationExecution`, `Subscription`, and `SupportTicket` filters by the authenticated `req.user.id`.
 - `InstagramAccount.accessTokenEncrypted` is never returned in any API response or written to logs in plaintext or ciphertext form.
 - Every `/api/webhooks/*` POST request verifies its cryptographic signature over the raw request bytes before parsing or acting on its payload.
-- Every `/api/admin/*` route and `/admin` page fails closed when `ADMIN_CLERK_IDS` is unset or does not contain the caller's verified Clerk `userId`.
+- Every `/api/admin/*` route and `/<ADMIN_SECRET_PATH>` page fails closed when `ADMIN_CLERK_IDS` is unset or does not contain the caller's verified Clerk `userId`, and the web admin console additionally requires a valid signed `rw_admin_gate` `HttpOnly` cookie (`SameSite=Strict`, `Secure` in production, 2-hour TTL).
 - Paid `PRO` upgrades require server-verified Razorpay payment (`status === "paid"`, `amount_paid >= 5000`, `currency === "INR"`, `notes.userId === req.user.id`, unique `Subscription.gatewayRef`) or an atomic `100%` `CouponCode` redemption; expired subscriptions automatically revert to `STARTER`.
 - Suspended users (`User.isSuspended === true`) cannot invoke authenticated user APIs or trigger outbound automated DMs/replies.
 - Test authentication bypass (`x-test-clerk-id`) is unreachable unless both `NODE_ENV === "test"` and `ALLOW_TEST_AUTH_BYPASS === "true"`.

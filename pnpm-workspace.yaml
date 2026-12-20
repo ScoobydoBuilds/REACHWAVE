@@ -5,6 +5,7 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
+  turbo: true
 overrides:
   cross-spawn: ">=7.1.1"
   flatted: ">=3.4.2"
@@ -16,3 +17,5 @@ overrides:
   effect: ">=3.22.1"
   "@humanfs/node": ">=0.16.8"
   minimatch: ">=11.0.10"
+  "semver@>=7.0.0 <7.8.6": ">=7.8.6"
+  "semver@>=6.0.0 <6.3.2": ">=6.3.2"

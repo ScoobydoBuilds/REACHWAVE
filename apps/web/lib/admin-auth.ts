@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "node:crypto";
 
 export const ADMIN_GATE_COOKIE_NAME = "rw_admin_gate";

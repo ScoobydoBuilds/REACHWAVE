@@ -8,7 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "node --import ./src/test-setup.mjs --import tsx --test \"src/**/*.test.ts\""
+    "test": "node --import ./src/test-setup.mjs --import tsx --test --test-concurrency=3 \"src/**/*.test.ts\""
   },
   "keywords": [],
   "author": "",
