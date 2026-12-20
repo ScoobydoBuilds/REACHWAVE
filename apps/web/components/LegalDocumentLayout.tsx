@@ -3,19 +3,36 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ReachwaveLogoMark } from "./ReachwaveVisuals";
 
+import {
+  BUSINESS_EMAIL,
+  LEGAL_ENTITY_NAME,
+  SHORT_ADDRESS,
+  SITE_NAME,
+} from "../lib/site";
+
 export interface LegalSection {
   id: string;
   title: string;
   content: ReactNode;
 }
 
-export type PublicDocPageKey = "privacy" | "terms" | "docs" | "support";
+export type PublicDocPageKey =
+  | "privacy"
+  | "terms"
+  | "data-deletion"
+  | "refund"
+  | "contact"
+  | "docs"
+  | "support";
 
 const PUBLIC_DOC_PAGES: { key: PublicDocPageKey; href: string; label: string }[] = [
   { key: "docs", href: "/docs", label: "Docs" },
   { key: "support", href: "/support", label: "Support" },
   { key: "privacy", href: "/privacy", label: "Privacy Policy" },
   { key: "terms", href: "/terms", label: "Terms of Service" },
+  { key: "data-deletion", href: "/data-deletion", label: "Data Deletion" },
+  { key: "refund", href: "/refund", label: "Refund Policy" },
+  { key: "contact", href: "/contact", label: "Contact" },
 ];
 
 interface LegalDocumentLayoutProps {
@@ -129,24 +146,37 @@ export function LegalDocumentLayout({
 
       {/* Footer */}
       <footer className="border-t border-black/10 bg-white px-5 py-7 sm:px-8">
-        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-4 text-xs font-semibold text-black/60">
-          <p>&copy; {new Date().getFullYear()} Reachwave. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-5">
-            {PUBLIC_DOC_PAGES.map((page) => (
-              <Link
-                key={page.key}
-                href={page.href}
-                className={`hover:text-black ${
-                  activePage === page.key ? "font-bold text-black underline underline-offset-4" : ""
-                }`}
+        <div className="mx-auto max-w-[1040px] space-y-4 text-xs font-semibold text-black/60">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p>
+              {SITE_NAME} is operated by {LEGAL_ENTITY_NAME} &middot; {SHORT_ADDRESS} &middot;{" "}
+              <a
+                href={`mailto:${BUSINESS_EMAIL}`}
+                className="font-bold text-black underline underline-offset-2"
               >
-                {page.label}
+                {BUSINESS_EMAIL}
+              </a>
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              {PUBLIC_DOC_PAGES.map((page) => (
+                <Link
+                  key={page.key}
+                  href={page.href}
+                  className={`hover:text-black ${
+                    activePage === page.key ? "font-bold text-black underline underline-offset-4" : ""
+                  }`}
+                >
+                  {page.label}
+                </Link>
+              ))}
+              <Link href="/sign-in" className="hover:text-black">
+                Sign in
               </Link>
-            ))}
-            <Link href="/sign-in" className="hover:text-black">
-              Sign in
-            </Link>
+            </div>
           </div>
+          <p className="border-t border-black/10 pt-3 text-[11px] text-black/50">
+            &copy; {new Date().getFullYear()} {LEGAL_ENTITY_NAME}. All rights reserved.
+          </p>
         </div>
       </footer>
     </div>

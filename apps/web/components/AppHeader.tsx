@@ -22,6 +22,9 @@ export function AppHeader() {
     pathname.startsWith("/privacy") ||
     pathname.startsWith("/support") ||
     pathname.startsWith("/terms") ||
+    pathname.startsWith("/data-deletion") ||
+    pathname.startsWith("/refund") ||
+    pathname.startsWith("/contact") ||
     pathname.startsWith("/sign-in") ||
     pathname.startsWith("/sign-up") ||
     pathname.startsWith("/sso-callback")

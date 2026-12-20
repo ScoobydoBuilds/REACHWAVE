@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { createLegalBusinessInfoSection } from "../../components/LegalBusinessInfo";
 import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDocumentLayout";
-import { getSupportEmail } from "../../lib/site";
+import { BUSINESS_EMAIL, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Reachwave",
+  title: "Privacy Policy — ReachWave",
   description:
-    "How Reachwave collects, encrypts, processes, and deletes account and Instagram Graph API data.",
+    "How ReachWave (operated by VEKKTOR) collects, encrypts, processes, and deletes account, billing, and Instagram Graph API data.",
 };
 
 const PRIVACY_SECTIONS: LegalSection[] = [
@@ -15,15 +17,15 @@ const PRIVACY_SECTIONS: LegalSection[] = [
     content: (
       <>
         <p>
-          Reachwave provides Instagram comment-to-DM automation for creators and businesses using
-          official Meta Graph API integrations. This Privacy Policy explains what information is
-          processed when you sign in, connect an Instagram Professional account, or run comment
-          automations.
+          {SITE_NAME} (operated by {LEGAL_ENTITY_NAME}) is an Instagram DM and comment automation
+          platform built on official Meta / Instagram APIs. This Privacy Policy explains what
+          information is processed when you sign in, connect an Instagram Professional account, run
+          comment automations, or subscribe to a paid plan.
         </p>
         <p>
-          Reachwave is built on a minimal-data principle: we only store the data required to
-          authenticate your workspace, evaluate your keyword rules, prevent duplicate DMs, and show
-          delivery activity inside your dashboard.
+          {SITE_NAME} follows a minimal-data approach: we only store the data required to
+          authenticate your workspace, evaluate your keyword rules, prevent duplicate DMs, manage
+          subscription billing status, and show delivery activity inside your dashboard.
         </p>
       </>
     ),
@@ -55,6 +57,12 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           real-time keyword evaluation), commenter ID and username (when provided by Meta), matching
           rule ID, delivery status, Meta message ID, and anti-spam{" "}
           <code className="rounded bg-black/5 px-1 py-0.5 text-xs">CommentReplyLock</code> entries.
+        </li>
+        <li>
+          <strong className="text-black">Subscription &amp; Billing Status:</strong> When you
+          upgrade to Creator Pro or redeem a promotional coupon, we store your plan tier, Razorpay
+          payment/order reference ID, payment amount, currency, and subscription period status. We
+          never receive or store card numbers, CVVs, or UPI PINs.
         </li>
       </ul>
     ),
@@ -145,8 +153,12 @@ const PRIVACY_SECTIONS: LegalSection[] = [
             record, connected accounts, automation rules, and activity logs.
           </li>
           <li>
-            You can also revoke Reachwave&rsquo;s permissions anytime directly inside your Instagram
-            Settings &rarr; Apps and Websites.
+            You can also revoke {SITE_NAME}&rsquo;s permissions anytime directly inside your
+            Instagram Settings &rarr; Apps and Websites, or follow our step-by-step{" "}
+            <Link href="/data-deletion" className="font-bold text-[#175fd9] underline underline-offset-2">
+              Data Deletion Instructions
+            </Link>
+            .
           </li>
         </ul>
       </>
@@ -155,24 +167,22 @@ const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: "changes",
     title: "Updates & Contact",
-    content: (() => {
-      const supportEmail = getSupportEmail();
-      return (
-        <p>
-          We may update this Privacy Policy as Reachwave evolves or as Meta Platform requirements
-          change. Material changes will update the &ldquo;Last updated&rdquo; date at the top of
-          this page. For privacy inquiries or data-deletion requests, email us directly at{" "}
-          <a
-            href={`mailto:${supportEmail}`}
-            className="font-bold text-black underline underline-offset-2"
-          >
-            {supportEmail}
-          </a>
-          .
-        </p>
-      );
-    })(),
+    content: (
+      <p>
+        We may update this Privacy Policy as {SITE_NAME} evolves or as Meta Platform requirements
+        change. Material changes will update the &ldquo;Last updated&rdquo; date at the top of this
+        page. For privacy inquiries or data-deletion requests, email {LEGAL_ENTITY_NAME} directly at{" "}
+        <a
+          href={`mailto:${BUSINESS_EMAIL}`}
+          className="font-bold text-black underline underline-offset-2"
+        >
+          {BUSINESS_EMAIL}
+        </a>
+        .
+      </p>
+    ),
   },
+  createLegalBusinessInfoSection(),
 ];
 
 export default function PrivacyPolicyPage() {
@@ -180,7 +190,7 @@ export default function PrivacyPolicyPage() {
     <LegalDocumentLayout
       badge="Legal & Privacy"
       title="Privacy Policy"
-      subtitle="Clear, plain-English details on how Reachwave handles your Clerk account, encrypted Meta tokens, and Instagram comment automation logs."
+      subtitle="Clear details on how ReachWave (operated by VEKKTOR) handles your account, encrypted Meta tokens, billing status, and Instagram automation logs."
       lastUpdated="December 2026"
       activePage="privacy"
       sections={PRIVACY_SECTIONS}

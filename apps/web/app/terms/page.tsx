@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { createLegalBusinessInfoSection } from "../../components/LegalBusinessInfo";
 import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDocumentLayout";
+import { BUSINESS_EMAIL, BUSINESS_PHONE, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — Reachwave",
+  title: "Terms of Service — ReachWave",
   description:
-    "Terms governing use of the Reachwave Instagram Comment-to-DM automation platform.",
+    "Terms governing use of the ReachWave Instagram Comment-to-DM automation platform operated by VEKKTOR.",
 };
 
 const TERMS_SECTIONS: LegalSection[] = [
@@ -88,6 +91,47 @@ const TERMS_SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "subscriptions-billing",
+    title: "Subscriptions, Cancellation & Refunds (INR)",
+    content: (
+      <>
+        <p>
+          {SITE_NAME} offers a Free Starter tier (up to 1 connected Instagram account) and a paid{" "}
+          <strong className="text-black">Creator Pro</strong> subscription (&#8377;50/month in INR,
+          up to 5 connected Instagram accounts), operated by {LEGAL_ENTITY_NAME} and processed via
+          Razorpay.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="text-black">Cancellation:</strong> You may stop using paid features
+            or cancel before your next billing period without penalty. Paid access remains active
+            until the end of the current 30-day period, after which the account automatically reverts
+            to the Free Starter tier.
+          </li>
+          <li>
+            <strong className="text-black">Refunds:</strong> For duplicate charges, failed upgrades,
+            or billing issues, contact us at{" "}
+            <a
+              href={`mailto:${BUSINESS_EMAIL}`}
+              className="font-bold text-[#175fd9] underline underline-offset-2"
+            >
+              {BUSINESS_EMAIL}
+            </a>{" "}
+            or{" "}
+            <a href="tel:+917566115731" className="font-bold text-black underline underline-offset-2">
+              {BUSINESS_PHONE}
+            </a>
+            , and review our{" "}
+            <Link href="/refund" className="font-bold text-[#175fd9] underline underline-offset-2">
+              Refund &amp; Cancellation Policy
+            </Link>
+            .
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "termination",
     title: "Pausing Rules & Account Termination",
     content: (
@@ -103,14 +147,15 @@ const TERMS_SECTIONS: LegalSection[] = [
     title: "Disclaimer & Limitation of Liability",
     content: (
       <p>
-        Reachwave is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without
-        warranties of any kind, express or implied. To the maximum extent permitted by law, Reachwave
-        and its maintainers are not liable for any indirect, incidental, or consequential damages
-        arising from delayed webhooks, revoked Instagram permissions, third-party API downtime, or
-        user-configured message content.
+        {SITE_NAME} is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis
+        without warranties of any kind, express or implied. To the maximum extent permitted by law,{" "}
+        {LEGAL_ENTITY_NAME} and {SITE_NAME} are not liable for any indirect, incidental, or
+        consequential damages arising from delayed webhooks, revoked Instagram permissions,
+        third-party API downtime, or user-configured message content.
       </p>
     ),
   },
+  createLegalBusinessInfoSection(),
 ];
 
 export default function TermsOfServicePage() {
@@ -118,7 +163,7 @@ export default function TermsOfServicePage() {
     <LegalDocumentLayout
       badge="Legal & Terms"
       title="Terms of Service"
-      subtitle="The rules and responsibilities for connecting your Instagram account and running Reachwave comment-to-DM automations."
+      subtitle="The rules, Creator Pro INR billing terms, and responsibilities for using ReachWave (operated by VEKKTOR)."
       lastUpdated="December 2026"
       activePage="terms"
       sections={TERMS_SECTIONS}

@@ -535,10 +535,19 @@ export default function HomePage() {
                     Support
                   </Link>
                   <Link href="/privacy" className="transition-colors hover:text-black">
-                    Privacy
+                    Privacy Policy
                   </Link>
                   <Link href="/terms" className="transition-colors hover:text-black">
-                    Terms
+                    Terms of Service
+                  </Link>
+                  <Link href="/data-deletion" className="transition-colors hover:text-black">
+                    Data Deletion
+                  </Link>
+                  <Link href="/refund" className="transition-colors hover:text-black">
+                    Refund Policy
+                  </Link>
+                  <Link href="/contact" className="transition-colors hover:text-black">
+                    Contact
                   </Link>
                 </nav>
 
@@ -548,9 +557,18 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="border-t border-black/15 pt-6">
-                <p className="text-[13px] font-medium text-black/55">
-                  &copy; {new Date().getFullYear()} Reachwave. Built for Instagram creators.
+              <div className="space-y-1.5 border-t border-black/15 pt-6">
+                <p className="text-[13px] font-medium text-black/70">
+                  ReachWave is operated by VEKKTOR &middot; Jabalpur, Madhya Pradesh 482008 &middot;{" "}
+                  <a
+                    href="mailto:shuklaajay774@gmail.com"
+                    className="font-semibold text-black underline underline-offset-2"
+                  >
+                    shuklaajay774@gmail.com
+                  </a>
+                </p>
+                <p className="text-[12px] font-medium text-black/55">
+                  &copy; {new Date().getFullYear()} VEKKTOR. All rights reserved.
                 </p>
               </div>
             </div>
