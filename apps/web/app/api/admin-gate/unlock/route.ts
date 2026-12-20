@@ -4,6 +4,8 @@ import {
   ADMIN_GATE_COOKIE_NAME,
   ADMIN_GATE_TTL_SECONDS,
   createAdminGateCookieValue,
+  getAdminGateSigningSecret,
+  getAdminSecretPath,
   isAllowedAdmin,
   verifyAdminOperatorCredentials,
 } from "../../../../lib/admin-auth";
@@ -34,9 +36,23 @@ function recordFailure(key: string): void {
 }
 
 export async function POST(req: Request) {
+  if (!getAdminSecretPath()) {
+    return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  }
+
   const { userId } = await auth();
   if (!userId || !isAllowedAdmin(userId)) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  }
+
+  if (!getAdminGateSigningSecret()) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Admin gate cookie signing secret is missing or under 32 characters",
+      },
+      { status: 503 }
+    );
   }
 
   // Key rate limiting directly on verified Clerk userId so rotating X-Forwarded-For cannot bypass the cap

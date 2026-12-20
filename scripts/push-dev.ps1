@@ -35,10 +35,9 @@ $adminSlug = $env:ADMIN_SECRET_PATH
 if (-not $adminSlug) {
   $adminSlug = Get-LocalEnvValue -FilePath $envFile -Key "ADMIN_SECRET_PATH"
 }
-if (-not $adminSlug) {
-  $adminSlug = "rw-ops-7f3a9c2e"
+if ($adminSlug) {
+  $adminSlug = $adminSlug.Trim().Trim("/")
 }
-$adminSlug = $adminSlug.Trim("/")
 
 if (-not $SiteUrl) {
   $SiteUrl = Get-LocalEnvValue -FilePath $envFile -Key "NEXT_PUBLIC_SITE_URL"
@@ -49,5 +48,9 @@ if (-not $SiteUrl) {
 $SiteUrl = $SiteUrl.TrimEnd("/")
 
 Write-Host ""
-Write-Host "Push complete! Secret Admin Gate URL:" -ForegroundColor Green
-Write-Host "  $SiteUrl/$adminSlug" -ForegroundColor Yellow
+if (-not $adminSlug -or $adminSlug.ToLowerInvariant() -eq "admin" -or $adminSlug.ToLowerInvariant() -eq "ops-console") {
+  Write-Host "Push complete! Admin console route is fail-closed (set ADMIN_SECRET_PATH to enable)." -ForegroundColor Yellow
+} else {
+  Write-Host "Push complete! Secret Admin Gate URL:" -ForegroundColor Green
+  Write-Host "  $SiteUrl/$adminSlug" -ForegroundColor Yellow
+}

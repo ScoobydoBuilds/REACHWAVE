@@ -14,16 +14,19 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.rewrite(new URL("/not-found", req.url));
   }
 
-  // Secret admin route configured via ADMIN_SECRET_PATH
-  const secretPath = `/${getAdminSecretPath()}`;
-  const isSecretAdminRoute = pathname === secretPath || pathname.startsWith(`${secretPath}/`);
+  // Secret admin route configured via ADMIN_SECRET_PATH (fail-closed 404 when unset or invalid)
+  const adminSecretSlug = getAdminSecretPath();
+  if (adminSecretSlug) {
+    const secretPath = `/${adminSecretSlug}`;
+    const isSecretAdminRoute = pathname === secretPath || pathname.startsWith(`${secretPath}/`);
 
-  if (isSecretAdminRoute) {
-    const { userId } = await auth();
-    if (!isAllowedAdmin(userId)) {
-      return NextResponse.rewrite(new URL("/not-found", req.url));
+    if (isSecretAdminRoute) {
+      const { userId } = await auth();
+      if (!isAllowedAdmin(userId)) {
+        return NextResponse.rewrite(new URL("/not-found", req.url));
+      }
+      return NextResponse.rewrite(new URL("/ops-console", req.url));
     }
-    return NextResponse.rewrite(new URL("/ops-console", req.url));
   }
 
   const needsAuthCheck = isAuthRoute(req) || isProtectedRoute(req);

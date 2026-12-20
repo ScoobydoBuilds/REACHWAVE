@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 
 export const ADMIN_GATE_COOKIE_NAME = "rw_admin_gate";
 export const ADMIN_GATE_TTL_SECONDS = 2 * 60 * 60; // 2 hours
-const DEFAULT_ADMIN_SECRET_PATH = "rw-ops-7f3a9c2e";
+export const MIN_ADMIN_GATE_SECRET_LENGTH = 32;
 
 export type AdminOperator = "ajay" | "yash";
 const ALLOWED_OPERATORS = new Set<AdminOperator>(["ajay", "yash"]);
@@ -21,20 +21,23 @@ export function isAllowedAdmin(userId: string | null | undefined): boolean {
 }
 
 /**
- * Resolves the secret admin path slug from ADMIN_SECRET_PATH (never allowing /admin or /ops-console).
+ * Resolves the secret admin path slug from ADMIN_SECRET_PATH.
+ * Strictly fail-closed: returns null when unset, empty, "admin", or "ops-console".
  */
-export function getAdminSecretPath(): string {
+export function getAdminSecretPath(): string | null {
   const raw = (process.env.ADMIN_SECRET_PATH || "").trim().replace(/^\/+|\/+$/g, "");
   if (!raw || raw.toLowerCase() === "admin" || raw.toLowerCase() === "ops-console") {
-    return DEFAULT_ADMIN_SECRET_PATH;
+    return null;
   }
   return raw;
 }
 
-function getCookieSigningSecret(): string | null {
-  const secret =
-    process.env.ADMIN_GATE_COOKIE_SECRET?.trim() || process.env.CLERK_SECRET_KEY?.trim() || "";
-  return secret.length >= 16 ? secret : null;
+/**
+ * Dedicated HMAC signing secret for rw_admin_gate (minimum 32 chars, no CLERK_SECRET_KEY fallback).
+ */
+export function getAdminGateSigningSecret(): string | null {
+  const secret = process.env.ADMIN_GATE_COOKIE_SECRET?.trim() || "";
+  return secret.length >= MIN_ADMIN_GATE_SECRET_LENGTH ? secret : null;
 }
 
 function sha256Hex(value: string): string {
@@ -103,7 +106,7 @@ export function verifyAdminOperatorCredentials(input: {
 }
 
 export function createAdminGateCookieValue(userId: string, operator: AdminOperator): string | null {
-  const secret = getCookieSigningSecret();
+  const secret = getAdminGateSigningSecret();
   if (!secret) return null;
 
   const payload = Buffer.from(
@@ -124,16 +127,18 @@ export function verifyAdminGateCookieValue(
   expectedUserId: string | null | undefined
 ): { valid: boolean; operator?: AdminOperator } {
   if (!cookieValue || !expectedUserId) return { valid: false };
-  const secret = getCookieSigningSecret();
+  const secret = getAdminGateSigningSecret();
   if (!secret) return { valid: false };
 
   const parts = cookieValue.split(".");
   if (parts.length !== 2) return { valid: false };
   const [payload, providedSig] = parts;
-  if (!payload || !providedSig) return { valid: false };
+  if (!payload || !providedSig || !/^[a-f0-9]{64}$/i.test(providedSig)) {
+    return { valid: false };
+  }
 
   const expectedSig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
-  const a = Buffer.from(providedSig, "hex");
+  const a = Buffer.from(providedSig.toLowerCase(), "hex");
   const b = Buffer.from(expectedSig, "hex");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return { valid: false };

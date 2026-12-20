@@ -243,7 +243,17 @@ export function AdminDashboardClient() {
   const adminFetch = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T | null> => {
       try {
-        const json = await request<{ success: boolean; data?: T; error?: string }>(path, init);
+        const proxyPath = path.startsWith("/api/admin/")
+          ? `/api/admin-proxy/${path.slice("/api/admin/".length)}`
+          : path;
+        const sameOriginUrl = `${window.location.origin}${proxyPath}`;
+        const json = await request<{ success: boolean; data?: T; error?: string }>(
+          sameOriginUrl,
+          {
+            ...init,
+            credentials: "same-origin",
+          }
+        );
         if (!json.success) {
           notify(json.error || "Request failed");
           return null;
