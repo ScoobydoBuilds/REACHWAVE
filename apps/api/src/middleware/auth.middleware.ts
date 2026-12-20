@@ -12,6 +12,7 @@ declare global {
     interface Request {
       user?: User;
       clerkId?: string;
+      isActorSession?: boolean;
     }
   }
 }
@@ -32,13 +33,18 @@ export async function requireUser(
   next: NextFunction
 ): Promise<void> {
   let clerkId: string | null | undefined = null;
+  let isActorSession = false;
 
   try {
     if (isTestAuthBypassEnabled() && req.headers["x-test-clerk-id"]) {
       clerkId = req.headers["x-test-clerk-id"] as string;
+      isActorSession = Boolean(req.headers["x-test-clerk-actor"]);
     } else {
       const auth = getAuth(req);
       clerkId = auth?.userId;
+      const claims = auth?.sessionClaims as Record<string, unknown> | null | undefined;
+      const agentClaim = (auth as unknown as { agent?: unknown } | undefined)?.agent;
+      isActorSession = Boolean(auth?.actor || claims?.act || agentClaim);
     }
   } catch (error) {
     console.error(
@@ -107,7 +113,7 @@ export async function requireUser(
 
     user = await reconcileUserPlanEntitlement(user);
 
-    if (user.isSuspended && !isAdminClerkId(clerkId)) {
+    if (user.isSuspended && !isAdminClerkId(clerkId, { isActorSession })) {
       res.status(403).json({
         success: false,
         code: "ACCOUNT_SUSPENDED",
@@ -118,6 +124,7 @@ export async function requireUser(
 
     req.user = user;
     req.clerkId = clerkId;
+    req.isActorSession = isActorSession;
     next();
   } catch (error) {
     console.error(

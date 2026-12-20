@@ -9,13 +9,7 @@ import { verifyCashfreeWebhookSignature } from "./lib/cashfree-webhook.js";
 import { encryptToken, decryptToken } from "./lib/crypto.js";
 import { safeErrorDetails } from "./lib/http-error.js";
 import { prisma, resolvePgPoolConfig } from "./lib/prisma.js";
-import {
-  createAdminGateToken,
-  getAdminAllowlist,
-  getAdminGateSigningSecret,
-  isAdminClerkId,
-  verifyAdminGateToken,
-} from "./middleware/admin.middleware.js";
+import { getAdminAllowlist, isAdminClerkId } from "./middleware/admin.middleware.js";
 import { isTestAuthBypassEnabled } from "./middleware/auth.middleware.js";
 import {
   addBlockedDomainSchema,
@@ -44,12 +38,14 @@ test("Admin allowlist is strictly fail-closed when ADMIN_CLERK_IDS is unset or e
   }
 });
 
-test("Admin allowlist permits ONLY the configured 2 Clerk IDs and denies all others", () => {
+test("Admin allowlist permits ONLY the configured 2 Clerk IDs, denies all others, and rejects impersonation/actor sessions", () => {
   const prev = process.env.ADMIN_CLERK_IDS;
   try {
     process.env.ADMIN_CLERK_IDS = "user_founder_1, user_founder_2";
     assert.equal(isAdminClerkId("user_founder_1"), true);
     assert.equal(isAdminClerkId("user_founder_2"), true);
+    assert.equal(isAdminClerkId("user_founder_1", { isActorSession: false }), true);
+    assert.equal(isAdminClerkId("user_founder_1", { isActorSession: true }), false);
     assert.equal(isAdminClerkId("user_random_3"), false);
     assert.equal(isAdminClerkId(""), false);
     assert.equal(isAdminClerkId(null), false);
@@ -57,78 +53,6 @@ test("Admin allowlist permits ONLY the configured 2 Clerk IDs and denies all oth
   } finally {
     if (prev === undefined) delete process.env.ADMIN_CLERK_IDS;
     else process.env.ADMIN_CLERK_IDS = prev;
-  }
-});
-
-test("Admin gate token verification requires dedicated >=32-char ADMIN_GATE_COOKIE_SECRET (no CLERK_SECRET_KEY fallback) and rejects missing, tampered, expired, or wrong-user tokens", () => {
-  const prevGateSecret = process.env.ADMIN_GATE_COOKIE_SECRET;
-  const prevClerkSecret = process.env.CLERK_SECRET_KEY;
-
-  try {
-    process.env.CLERK_SECRET_KEY = "sk_test_mock_clerk_secret_over_32_characters_long_unused";
-
-    // 1. Fail-closed when ADMIN_GATE_COOKIE_SECRET is unset or < 32 chars (never falls back to CLERK_SECRET_KEY)
-    delete process.env.ADMIN_GATE_COOKIE_SECRET;
-    assert.equal(getAdminGateSigningSecret(), null);
-    assert.equal(createAdminGateToken("user_ajay_1", "ajay"), null);
-
-    process.env.ADMIN_GATE_COOKIE_SECRET = "too_short_under_32_chars";
-    assert.equal(getAdminGateSigningSecret(), null);
-    assert.equal(createAdminGateToken("user_ajay_1", "ajay"), null);
-
-    // 2. Valid >= 32-char secret mints and verifies properly
-    process.env.ADMIN_GATE_COOKIE_SECRET = "test_dedicated_admin_gate_cookie_secret_32_plus!";
-    const validToken = createAdminGateToken("user_ajay_1", "ajay");
-    assert.ok(validToken);
-    assert.deepEqual(verifyAdminGateToken(validToken, "user_ajay_1"), {
-      valid: true,
-      operator: "ajay",
-    });
-
-    // 3. Rejects missing, wrong-user, expired, tampered payload, tampered signature, and invalid operator
-    assert.deepEqual(verifyAdminGateToken(undefined, "user_ajay_1"), { valid: false });
-    assert.deepEqual(verifyAdminGateToken(validToken, "user_yash_2"), { valid: false });
-
-    const expiredToken = createAdminGateToken("user_ajay_1", "ajay", {
-      expiresAtMs: Date.now() - 1_000,
-    });
-    assert.ok(expiredToken);
-    assert.deepEqual(verifyAdminGateToken(expiredToken, "user_ajay_1"), { valid: false });
-
-    const [payload, sig] = validToken.split(".");
-    const flippedSig = `${sig!.slice(0, -1)}${sig!.endsWith("a") ? "b" : "a"}`;
-    assert.deepEqual(verifyAdminGateToken(`${payload}.${flippedSig}`, "user_ajay_1"), {
-      valid: false,
-    });
-
-    const forgedPayload = Buffer.from(
-      JSON.stringify({ u: "user_yash_2", op: "yash", exp: Date.now() + 60_000 }),
-      "utf8"
-    ).toString("base64url");
-    assert.deepEqual(verifyAdminGateToken(`${forgedPayload}.${sig}`, "user_yash_2"), {
-      valid: false,
-    });
-
-    const badOpPayload = Buffer.from(
-      JSON.stringify({ u: "user_ajay_1", op: "attacker", exp: Date.now() + 60_000 }),
-      "utf8"
-    ).toString("base64url");
-    const badOpSig = crypto
-      .createHmac("sha256", process.env.ADMIN_GATE_COOKIE_SECRET)
-      .update(badOpPayload)
-      .digest("hex");
-    assert.deepEqual(verifyAdminGateToken(`${badOpPayload}.${badOpSig}`, "user_ajay_1"), {
-      valid: false,
-    });
-
-    // 4. Removing ADMIN_GATE_COOKIE_SECRET immediately invalidates previously minted tokens
-    delete process.env.ADMIN_GATE_COOKIE_SECRET;
-    assert.deepEqual(verifyAdminGateToken(validToken, "user_ajay_1"), { valid: false });
-  } finally {
-    if (prevGateSecret === undefined) delete process.env.ADMIN_GATE_COOKIE_SECRET;
-    else process.env.ADMIN_GATE_COOKIE_SECRET = prevGateSecret;
-    if (prevClerkSecret === undefined) delete process.env.CLERK_SECRET_KEY;
-    else process.env.CLERK_SECRET_KEY = prevClerkSecret;
   }
 });
 
@@ -384,22 +308,15 @@ test("[MEDIUM-01, MEDIUM-04 & LOW-01] Tier 2 error redaction, constant-time chal
 
 test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, View-As audit, maintenance 503, and suspension 403", async () => {
   const prevAdmins = process.env.ADMIN_CLERK_IDS;
-  const prevGateSecret = process.env.ADMIN_GATE_COOKIE_SECRET;
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const adminClerkId = `clerk_e2e_admin_${suffix}`;
-  const secondAdminClerkId = `clerk_e2e_admin2_${suffix}`;
   const memberClerkId = `clerk_e2e_member_${suffix}`;
   const couponCode = `E2E_${suffix}`.slice(0, 24).toUpperCase();
-  const testGateSecret = `e2e_admin_gate_cookie_secret_min_32_chars_${suffix}`;
 
-  process.env.ADMIN_CLERK_IDS = `${adminClerkId}, ${secondAdminClerkId}`;
-  process.env.ADMIN_GATE_COOKIE_SECRET = testGateSecret;
+  process.env.ADMIN_CLERK_IDS = adminClerkId;
 
-  const adminGateToken = createAdminGateToken(adminClerkId, "ajay");
-  assert.ok(adminGateToken);
   const adminHeaders = {
     "x-test-clerk-id": adminClerkId,
-    "x-admin-gate-token": adminGateToken,
   };
   const adminJsonHeaders = {
     "Content-Type": "application/json",
@@ -434,67 +351,20 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
     adminUserId = adminUser.id;
     memberUserId = memberUser.id;
 
-    // 1. Non-admin gets 403 on /api/admin/overview; allowlisted admin must ALSO present a valid X-Admin-Gate-Token
+    // 1. Non-admin gets 403 on /api/admin/overview; impersonation/actor token gets 403; direct allowlisted admin gets 200
     const deniedRes = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: { "x-test-clerk-id": memberClerkId },
     });
     assert.equal(deniedRes.status, 403);
 
-    // 1b. Allowlisted admin with MISSING X-Admin-Gate-Token gets 403
-    const missingGateRes = await fetch(`${baseUrl}/api/admin/overview`, {
-      headers: { "x-test-clerk-id": adminClerkId },
-    });
-    assert.equal(missingGateRes.status, 403);
-
-    // 1c. Allowlisted admin with TAMPERED X-Admin-Gate-Token gets 403
-    const tamperedGateToken = `${adminGateToken.slice(0, -1)}${adminGateToken.endsWith("a") ? "b" : "a"}`;
-    const tamperedGateRes = await fetch(`${baseUrl}/api/admin/overview`, {
+    const actorRes = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: {
         "x-test-clerk-id": adminClerkId,
-        "x-admin-gate-token": tamperedGateToken,
+        "x-test-clerk-actor": "user_impersonator_999",
       },
     });
-    assert.equal(tamperedGateRes.status, 403);
+    assert.equal(actorRes.status, 403);
 
-    // 1d. Allowlisted admin with EXPIRED X-Admin-Gate-Token gets 403
-    const expiredGateToken = createAdminGateToken(adminClerkId, "ajay", {
-      expiresAtMs: Date.now() - 5_000,
-    });
-    assert.ok(expiredGateToken);
-    const expiredGateRes = await fetch(`${baseUrl}/api/admin/overview`, {
-      headers: {
-        "x-test-clerk-id": adminClerkId,
-        "x-admin-gate-token": expiredGateToken,
-      },
-    });
-    assert.equal(expiredGateRes.status, 403);
-
-    // 1e. Allowlisted admin with WRONG-USER X-Admin-Gate-Token (signed for secondAdminClerkId) gets 403
-    const wrongUserGateToken = createAdminGateToken(secondAdminClerkId, "yash");
-    assert.ok(wrongUserGateToken);
-    const wrongUserGateRes = await fetch(`${baseUrl}/api/admin/overview`, {
-      headers: {
-        "x-test-clerk-id": adminClerkId,
-        "x-admin-gate-token": wrongUserGateToken,
-      },
-    });
-    assert.equal(wrongUserGateRes.status, 403);
-
-    // 1f. Fails closed with 403 when ADMIN_GATE_COOKIE_SECRET is unset or < 32 chars
-    delete process.env.ADMIN_GATE_COOKIE_SECRET;
-    const unsetSecretRes = await fetch(`${baseUrl}/api/admin/overview`, {
-      headers: adminHeaders,
-    });
-    assert.equal(unsetSecretRes.status, 403);
-
-    process.env.ADMIN_GATE_COOKIE_SECRET = "short_secret_under_32";
-    const shortSecretRes = await fetch(`${baseUrl}/api/admin/overview`, {
-      headers: adminHeaders,
-    });
-    assert.equal(shortSecretRes.status, 403);
-
-    // Restore valid secret and confirm allowlisted admin + valid bound X-Admin-Gate-Token succeeds (200)
-    process.env.ADMIN_GATE_COOKIE_SECRET = testGateSecret;
     const allowedOverviewRes = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: adminHeaders,
     });
@@ -685,8 +555,6 @@ test("End-to-end Admin ↔ User wiring: plan limits, coupons, support tickets, V
     await new Promise<void>((resolve) => srv.close(() => resolve()));
     if (prevAdmins === undefined) delete process.env.ADMIN_CLERK_IDS;
     else process.env.ADMIN_CLERK_IDS = prevAdmins;
-    if (prevGateSecret === undefined) delete process.env.ADMIN_GATE_COOKIE_SECRET;
-    else process.env.ADMIN_GATE_COOKIE_SECRET = prevGateSecret;
   }
 });
 

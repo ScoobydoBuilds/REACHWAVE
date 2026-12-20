@@ -10,10 +10,15 @@ export default async function OpsConsoleLayout({ children }: { children: ReactNo
     notFound();
   }
 
-  const { userId } = await auth();
+  const authState = await auth();
 
-  // Defense-in-depth server-side gate: returns 404 for anyone outside the 2-person allowlist
-  if (!isAllowedAdmin(userId)) {
+  // Defense-in-depth server-side gate: returns 404 for non-admins or impersonation/actor tokens
+  if (
+    !isAllowedAdmin(authState.userId, {
+      actor: authState.actor,
+      sessionClaims: authState.sessionClaims as Record<string, unknown> | null,
+    })
+  ) {
     notFound();
   }
 

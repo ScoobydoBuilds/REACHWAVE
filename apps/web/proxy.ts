@@ -21,8 +21,13 @@ export default clerkMiddleware(async (auth, req) => {
     const isSecretAdminRoute = pathname === secretPath || pathname.startsWith(`${secretPath}/`);
 
     if (isSecretAdminRoute) {
-      const { userId } = await auth();
-      if (!isAllowedAdmin(userId)) {
+      const authState = await auth();
+      if (
+        !isAllowedAdmin(authState.userId, {
+          actor: authState.actor,
+          sessionClaims: authState.sessionClaims as Record<string, unknown> | null,
+        })
+      ) {
         return NextResponse.rewrite(new URL("/not-found", req.url));
       }
       return NextResponse.rewrite(new URL("/ops-console", req.url));
