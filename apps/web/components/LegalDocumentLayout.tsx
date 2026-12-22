@@ -35,6 +35,16 @@ const PUBLIC_DOC_PAGES: { key: PublicDocPageKey; href: string; label: string }[]
   { key: "contact", href: "/contact", label: "Contact" },
 ];
 
+const PRODUCT_RESOURCE_LINKS = [
+  { href: "/features/comment-to-dm", label: "Comment to DM" },
+  { href: "/features/auto-reply-bot", label: "Auto Reply Bot" },
+  { href: "/features/story-reply-automation", label: "Story Reply Automation" },
+  { href: "/free", label: "100% Free" },
+  { href: "/manychat-alternative", label: "ManyChat Alternative" },
+  { href: "/blog/how-to-auto-reply-on-instagram", label: "Auto Reply Guide" },
+  { href: "/hi/instagram-par-auto-reply-kaise-kare", label: "Hindi Guide" },
+] as const;
+
 interface LegalDocumentLayoutProps {
   badge: string;
   title: string;
@@ -158,6 +168,11 @@ export function LegalDocumentLayout({
               </a>
             </p>
             <div className="flex flex-wrap items-center gap-4">
+              {PRODUCT_RESOURCE_LINKS.map((item) => (
+                <Link key={item.href} href={item.href} className="hover:text-black">
+                  {item.label}
+                </Link>
+              ))}
               {PUBLIC_DOC_PAGES.map((page) => (
                 <Link
                   key={page.key}

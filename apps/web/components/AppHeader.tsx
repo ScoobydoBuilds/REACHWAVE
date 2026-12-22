@@ -19,6 +19,11 @@ export function AppHeader() {
     pathname.startsWith("/ops-console") ||
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/docs") ||
+    pathname.startsWith("/blog") ||
+    pathname.startsWith("/hi") ||
+    pathname.startsWith("/features") ||
+    pathname.startsWith("/free") ||
+    pathname.startsWith("/manychat-alternative") ||
     pathname.startsWith("/privacy") ||
     pathname.startsWith("/support") ||
     pathname.startsWith("/terms") ||

@@ -3,25 +3,27 @@ import type { Metadata } from "next";
 import { AppHeader } from "../components/AppHeader";
 import { ReachwaveCursor } from "../components/ReachwaveCursor";
 import { AgentationProvider } from "../components/dev/AgentationProvider";
-import { getSiteUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "../lib/site";
+import { PRODUCTION_DOMAIN, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "../lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(getSiteUrl()),
-  title: SITE_TITLE,
+  metadataBase: new URL(PRODUCTION_DOMAIN),
+  title: {
+    default: SITE_TITLE,
+    template: "%s | ReachWave",
+  },
   description: SITE_DESCRIPTION,
   keywords: [
     "Instagram DM automation",
     "Instagram comment to DM",
     "Reel comment automation",
     "Meta Graph API",
-    "Reachwave",
+    "ReachWave",
   ],
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     locale: "en_US",
-    url: "/",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },

@@ -1,9 +1,7 @@
 import type { MetadataRoute } from "next";
-import { getSiteUrl } from "../lib/site";
+import { PRODUCTION_DOMAIN } from "../lib/site";
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = getSiteUrl();
-
   return {
     rules: [
       {
@@ -12,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/dashboard/", "/sign-in", "/sign-up", "/sso-callback", "/api/"],
       },
     ],
-    sitemap: `${siteUrl}/sitemap.xml`,
+    sitemap: `${PRODUCTION_DOMAIN}/sitemap.xml`,
   };
 }

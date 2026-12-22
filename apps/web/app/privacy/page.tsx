@@ -5,9 +5,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { BUSINESS_EMAIL, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — ReachWave",
+  title: "Privacy Policy",
   description:
     "How ReachWave (operated by VEKKTOR) collects, encrypts, processes, and deletes account, billing, and Instagram Graph API data.",
+  alternates: { canonical: "/privacy" },
 };
 
 const PRIVACY_SECTIONS: LegalSection[] = [

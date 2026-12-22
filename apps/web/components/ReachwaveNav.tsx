@@ -9,10 +9,9 @@ import styles from "../app/page.module.css";
 
 const NAV_LINKS = [
   { href: "#how-it-works", label: "How it works" },
-  { href: "#product", label: "Product" },
-  { href: "#features", label: "Features" },
+  { href: "/features/comment-to-dm", label: "Comment to DM" },
+  { href: "/free", label: "100% Free" },
   { href: "#use-cases", label: "Use Cases" },
-  { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
   { href: "/docs", label: "Docs" },
 ] as const;

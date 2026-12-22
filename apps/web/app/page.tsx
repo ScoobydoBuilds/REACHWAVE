@@ -1,4 +1,5 @@
 import { ArrowRight, Lock, ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Show } from "@clerk/nextjs";
 import { Suspense } from "react";
@@ -109,9 +110,39 @@ function StartForFreeLink({ href }: { href: string }) {
   );
 }
 
+export const metadata: Metadata = {
+  title: {
+    absolute: "ReachWave — Free Unlimited Instagram Auto DM Tool",
+  },
+  description:
+    "Automate Instagram comments and send unlimited instant DMs for free. Built on the official Meta API with no monthly DM limits or credit card required.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://reachwave.site/",
+    siteName: "ReachWave",
+    title: "ReachWave — Free Unlimited Instagram Auto DM Tool",
+    description:
+      "Automate Instagram comments and send unlimited instant DMs for free. Built on the official Meta API with no monthly DM limits or credit card required.",
+  },
+};
+
+const WEBSITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "ReachWave",
+  url: "https://reachwave.site",
+};
+
 export default function HomePage() {
   return (
     <div className={styles.pageRoot}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }}
+      />
       <ReachwaveSmoothScroll />
 
       {/* Top Scrolling Marquee */}
@@ -505,51 +536,114 @@ export default function HomePage() {
                 </div>
               </ScrollReveal>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
-                <nav
-                  className="flex flex-wrap items-center gap-6 text-[13px] font-semibold text-black/60"
-                  aria-label="Footer Navigation"
-                >
-                  <a href="#how-it-works" className="transition-colors hover:text-black">
-                    How it works
-                  </a>
-                  <a href="#product" className="transition-colors hover:text-black">
-                    Product
-                  </a>
-                  <a href="#features" className="transition-colors hover:text-black">
-                    Features
-                  </a>
-                  <a href="#use-cases" className="transition-colors hover:text-black">
-                    Use Cases
-                  </a>
-                  <a href="#pricing" className="transition-colors hover:text-black">
-                    Pricing
-                  </a>
-                  <a href="#faq" className="transition-colors hover:text-black">
-                    FAQ
-                  </a>
-                  <Link href="/docs" className="transition-colors hover:text-black">
-                    Docs
-                  </Link>
-                  <Link href="/support" className="transition-colors hover:text-black">
-                    Support
-                  </Link>
-                  <Link href="/privacy" className="transition-colors hover:text-black">
-                    Privacy Policy
-                  </Link>
-                  <Link href="/terms" className="transition-colors hover:text-black">
-                    Terms of Service
-                  </Link>
-                  <Link href="/data-deletion" className="transition-colors hover:text-black">
-                    Data Deletion
-                  </Link>
-                  <Link href="/refund" className="transition-colors hover:text-black">
-                    Refund Policy
-                  </Link>
-                  <Link href="/contact" className="transition-colors hover:text-black">
-                    Contact
-                  </Link>
-                </nav>
+              <div className="grid grid-cols-1 gap-8 pb-8 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-start">
+                <div>
+                  <p className="text-[11px] font-extrabold tracking-wider text-black/45 uppercase">
+                    Product / Resources
+                  </p>
+                  <nav
+                    className="mt-3 flex flex-col gap-2.5 text-[13px] font-semibold text-black/70"
+                    aria-label="Product and Resources Navigation"
+                  >
+                    <Link
+                      href="/features/comment-to-dm"
+                      className="transition-colors hover:text-black"
+                    >
+                      Comment to DM Automation
+                    </Link>
+                    <Link
+                      href="/features/auto-reply-bot"
+                      className="transition-colors hover:text-black"
+                    >
+                      Auto Reply Bot
+                    </Link>
+                    <Link
+                      href="/features/story-reply-automation"
+                      className="transition-colors hover:text-black"
+                    >
+                      Story Reply Automation
+                    </Link>
+                    <Link href="/free" className="transition-colors hover:text-black">
+                      100% Free Unlimited Plan
+                    </Link>
+                    <Link
+                      href="/manychat-alternative"
+                      className="transition-colors hover:text-black"
+                    >
+                      ManyChat Alternative
+                    </Link>
+                    <Link
+                      href="/blog/how-to-auto-reply-on-instagram"
+                      className="transition-colors hover:text-black"
+                    >
+                      Auto Reply Guide (2026)
+                    </Link>
+                    <Link
+                      href="/hi/instagram-par-auto-reply-kaise-kare"
+                      className="transition-colors hover:text-black"
+                    >
+                      Hindi / Hinglish Guide
+                    </Link>
+                    <Link href="/docs" className="transition-colors hover:text-black">
+                      Documentation
+                    </Link>
+                    <Link href="/support" className="transition-colors hover:text-black">
+                      Support
+                    </Link>
+                  </nav>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-extrabold tracking-wider text-black/45 uppercase">
+                    Explore
+                  </p>
+                  <nav
+                    className="mt-3 flex flex-col gap-2.5 text-[13px] font-semibold text-black/70"
+                    aria-label="Explore Navigation"
+                  >
+                    <a href="#how-it-works" className="transition-colors hover:text-black">
+                      How it works
+                    </a>
+                    <a href="#product" className="transition-colors hover:text-black">
+                      Product
+                    </a>
+                    <a href="#features" className="transition-colors hover:text-black">
+                      Features
+                    </a>
+                    <a href="#use-cases" className="transition-colors hover:text-black">
+                      Use Cases
+                    </a>
+                    <a href="#faq" className="transition-colors hover:text-black">
+                      FAQ
+                    </a>
+                  </nav>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-extrabold tracking-wider text-black/45 uppercase">
+                    Legal &amp; Contact
+                  </p>
+                  <nav
+                    className="mt-3 flex flex-col gap-2.5 text-[13px] font-semibold text-black/70"
+                    aria-label="Legal Navigation"
+                  >
+                    <Link href="/privacy" className="transition-colors hover:text-black">
+                      Privacy Policy
+                    </Link>
+                    <Link href="/terms" className="transition-colors hover:text-black">
+                      Terms of Service
+                    </Link>
+                    <Link href="/data-deletion" className="transition-colors hover:text-black">
+                      Data Deletion
+                    </Link>
+                    <Link href="/refund" className="transition-colors hover:text-black">
+                      Refund Policy
+                    </Link>
+                    <Link href="/contact" className="transition-colors hover:text-black">
+                      Contact
+                    </Link>
+                  </nav>
+                </div>
 
                 <Link href="/" className={styles.brandGroup}>
                   <ReachwaveLogoMark size={32} />

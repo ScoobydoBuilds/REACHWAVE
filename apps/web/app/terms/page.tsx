@@ -5,9 +5,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { BUSINESS_EMAIL, BUSINESS_PHONE, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — ReachWave",
+  title: "Terms of Service",
   description:
     "Terms governing use of the ReachWave Instagram Comment-to-DM automation platform operated by VEKKTOR.",
+  alternates: { canonical: "/terms" },
 };
 
 const TERMS_SECTIONS: LegalSection[] = [

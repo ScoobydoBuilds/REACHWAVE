@@ -4,9 +4,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { BUSINESS_EMAIL, BUSINESS_PHONE, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Refund & Cancellation Policy — ReachWave",
+  title: "Refund & Cancellation Policy",
   description:
     "Subscription cancellation rules and refund request instructions for ReachWave Creator Pro (operated by VEKKTOR).",
+  alternates: { canonical: "/refund" },
 };
 
 const REFUND_SECTIONS: LegalSection[] = [

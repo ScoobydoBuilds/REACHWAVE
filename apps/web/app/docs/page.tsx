@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDocumentLayout";
 
 export const metadata: Metadata = {
-  title: "Documentation — Reachwave",
+  title: "Documentation",
   description:
     "Step-by-step guide to connecting Instagram, configuring keyword-to-DM rules, testing with the simulator, and understanding No Double DMs protection.",
+  alternates: { canonical: "/docs" },
 };
 
 const DOCS_SECTIONS: LegalSection[] = [
@@ -14,8 +16,19 @@ const DOCS_SECTIONS: LegalSection[] = [
     content: (
       <>
         <p>
-          Reachwave turns comments on your Instagram Reels and posts into instant private DM
-          conversations using official Meta Graph API webhooks.
+          ReachWave turns comments on your Instagram Reels and posts into instant private DM
+          conversations using official Meta Graph API webhooks. Learn more about{" "}
+          <Link
+            href="/features/comment-to-dm"
+            className="font-bold text-[#175fd9] underline underline-offset-2"
+          >
+            Instagram comment-to-DM automation
+          </Link>{" "}
+          or see how our{" "}
+          <Link href="/free" className="font-bold text-[#175fd9] underline underline-offset-2">
+            100% free unlimited plan
+          </Link>{" "}
+          works.
         </p>
         <ol className="list-decimal space-y-2 pl-5">
           <li>

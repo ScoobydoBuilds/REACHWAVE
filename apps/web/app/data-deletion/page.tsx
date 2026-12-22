@@ -4,9 +4,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { BUSINESS_EMAIL, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Data Deletion Instructions — ReachWave",
+  title: "Data Deletion Instructions",
   description:
     "Step-by-step instructions to disconnect your Instagram account and request permanent data deletion from ReachWave (operated by VEKKTOR).",
+  alternates: { canonical: "/data-deletion" },
 };
 
 const DATA_DELETION_SECTIONS: LegalSection[] = [

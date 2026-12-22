@@ -5,9 +5,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { BUSINESS_EMAIL, BUSINESS_PHONE, LEGAL_ENTITY_NAME, SITE_NAME } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Contact & Legal Information — ReachWave",
+  title: "Contact & Legal Information",
   description:
     "Official contact details, response window, and registered business information for ReachWave (operated by VEKKTOR).",
+  alternates: { canonical: "/contact" },
 };
 
 const CONTACT_SECTIONS: LegalSection[] = [

@@ -4,9 +4,10 @@ import { LegalDocumentLayout, type LegalSection } from "../../components/LegalDo
 import { getSupportEmail } from "../../lib/site";
 
 export const metadata: Metadata = {
-  title: "Support & Help — Reachwave",
+  title: "Support & Help",
   description:
-    "Public setup troubleshooting, Instagram Professional account requirements, data deletion steps, and workspace support for Reachwave.",
+    "Public setup troubleshooting, Instagram Professional account requirements, data deletion steps, and workspace support for ReachWave.",
+  alternates: { canonical: "/support" },
 };
 
 export default function PublicSupportPage() {
